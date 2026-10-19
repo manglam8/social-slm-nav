@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>run_harness</name>
+  <version>0.1.0</version>
+  <description>Run harness: world pause and resume, phase flag, logger, batch runner</description>
+  <maintainer email="todo@example.com">member_TODO</maintainer>
+  <license>TODO</license>
+  <exec_depend>rclpy</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

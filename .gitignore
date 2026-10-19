@@ -1,0 +1,28 @@
+# ROS 2 / colcon
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Run outputs (share through department machines, not git)
+runs/*
+!runs/.gitkeep
+!runs/latency/
+runs/latency/*.raw.jsonl
+*.db3
+*.mcap
+*.mp4
+*.avi
+
+# Raw datasets (download with the scripts in human_ref/)
+human_ref/raw/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,14 @@
+# Condition A0: minimal SLM baseline (T1.9). Starting values; log changes in DECISIONS.md.
+a0_decision_node:
+  ros__parameters:
+    model: "qwen2.5:0.5b"
+    interval_s: 2.0          # starting value
+    radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
+    lookahead_m: 3.0         # starting value
+    offset_m: 0.8            # starting value
+    phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
+    world_name: "TODO_world_name"   # check with: ign service -l | grep control
+    people_topic: "/people"
+    odom_topic: "/odom"
+    ollama_url: "http://localhost:11434"
+    use_sim_time: true
