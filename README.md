@@ -69,5 +69,5 @@ Replace the placeholders at the kickoff (T1.1).
 | --- | --- | --- |
 | member_1 | | Simulation |
 | member_2 | | Decision layer |
-| member_3 | | Baselines |
+| member_3 | Huiling Tang | Baselines |
 | member_4 | | Evaluation and coordination |
