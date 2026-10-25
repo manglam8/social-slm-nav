@@ -3,6 +3,8 @@ a0_decision_node:
   ros__parameters:
     model: "qwen2.5:0.5b"
     interval_s: 2.0          # starting value
+    enforce_input_freshness: false  # retain missing-data guards; allow stale receipts
+    enforce_decision_expiry: false # retain age diagnostics; allow aged decisions
     radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
     lookahead_m: 3.0         # starting value
     offset_m: 0.8            # starting value
