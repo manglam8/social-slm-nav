@@ -80,3 +80,28 @@ ollama pull llama3.2:3b
 | Date | Machine | Command | Notes |
 | --- | --- | --- | --- |
 | | | | |
+
+## Log: lab VM, Oct 25, 2026 (Kumar, host ea04, eecsvm 4421)
+
+Base image: Ubuntu 22.04.5 with ROS 2 Humble (ros-humble-desktop 0.10.0, July 2024 build); colcon present. Not installed: Nav2, ros_gz, rosdep, Gazebo. sudo works for user "common".
+
+On the EECS host, with the VM shut down ("Send the shutdown signal"). Image default was 4096 MB and 2 CPUs:
+
+    VBoxManage modifyvm 4421 --memory 12288 --cpus 6
+    eecsvm start 4421
+
+Inside the VM. The first apt update failed with EXPKEYSIG F42ED6FBAB17C654 (the image's ROS key had expired), and every ROS package then returned 404 because apt fell back to the image's old index. Nothing was installed by that attempt. Fix and install:
+
+    sudo wget -qO /usr/share/keyrings/ros-archive-keyring.gpg https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
+    sudo apt update
+    sudo apt full-upgrade -y
+    sudo apt install -y ros-humble-navigation2 ros-humble-nav2-bringup ros-humble-ros-gz python3-colcon-common-extensions python3-rosdep git lsb-release wget gnupg
+    sudo rosdep init && rosdep update
+
+Gazebo: ros-humble-ros-gz pulled in Gazebo Sim 6.18.0 (Fortress), so the OSRF repository step was not needed.
+
+Checks passed: nav2_mppi_controller, nav2_smac_planner and ros_gz_bridge listed; `timeout 20 ign gazebo -s -r shapes.sdf` exited 124 (ran the full 20 s); `bash scripts/setup_node.sh` ended with "Setup OK" (installed versions: navigation2 1.1.20, ros-gz 0.244.26).
+
+Disk: /opt/ros/humble is 366 MB; / went from 20G to 21G used (df, rounded), 17 GB free of 39 GB after install.
+
+All of the above is in scripts/setup_node.sh. On a fresh 4421 VM: change RAM/CPUs on the host, clone the repo, run bash scripts/setup_node.sh.
