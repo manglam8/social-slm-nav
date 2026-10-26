@@ -123,6 +123,6 @@ $ ign service -l | grep /control
 
 - The patch stops the segfault, but S1 does NOT pass yet:
   1. After reaching its final goal (x ~18.6 at t+60 s wall) each agent turns round and walks back toward the start (agent1 at x 5.5 by t+150 s). With cyclic_goals false and no goals left, HuNavSim apparently sends the agent back toward the origin or its start.
-  2. Gazebo froze about 3 min into the run with no crash in the log (/people stopped after t+150 s). Cause not confirmed; one hypothesis is the plugin waiting up to 150 ms per step on a failing /compute_agents service. See freeze_tail output in the PR.
+  2. Gazebo froze about 3 min into the run with no crash in the log (/people stopped after t+150 s). Cause not confirmed. No /compute_agents failures were logged, and the launch log ends at "Enabling camera sensor: 'overhead_camera::link::overhead'" with nothing after it (output may be unflushed). Next test: run S1 for 5 min with the overhead_camera model removed; if it no longer freezes, the camera's software rendering in the VM is the cause, and the camera should only be enabled for recording runs (T3.5), ideally on the GPU node. Also log `ign topic -e -t /stats` every 30 s to see whether RTF decays before the freeze.
 - Proposal for T1.5 (to agree): open both corridor ends and put goals far outside (S1 x 40, S2 x -20), with the run time limit shorter than the time people need to reach them, so no agent ever reaches its final goal during a run.
 - S2: files written, not yet run.
