@@ -1,0 +1,88 @@
+<?xml version="1.0" ?>
+<!-- T1.5 corridor. Starting values (log in DECISIONS.md): 20 m long, 3.0 m clear width, walls 2 m high.
+     Corridor runs along +x from x=0 to x=20, centred on y=0. Robot starts near x=1, goal near x=19.
+     No <plugin> systems here: the HuNavSim world generator inserts Physics, Sensors, UserCommands and
+     SceneBroadcaster itself, and declaring them twice crashes Gazebo (T1.5 log). -->
+<sdf version="1.7">
+  <world name="corridor">
+
+
+    <gui>
+      <camera name="user_camera">
+        <pose>10 -14 10 0 0.6 1.5708</pose>
+      </camera>
+    </gui>
+
+    <light name="sun" type="directional">
+      <cast_shadows>0</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+          <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.8 0.8 0.8 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_walls">
+      <static>true</static>
+      <pose>10 0 1 0 0 0</pose>
+      <link name="link">
+        <collision name="left_c"><pose>0 1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry></collision>
+        <visual name="left_v"><pose>0 1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+        <collision name="right_c"><pose>0 -1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry></collision>
+        <visual name="right_v"><pose>0 -1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+        <collision name="start_c"><pose>-10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry></collision>
+        <visual name="start_v"><pose>-10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+        <collision name="end_c"><pose>10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry></collision>
+        <visual name="end_v"><pose>10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Placeholder for the robot so HuNavSim has a model called "robot" to react to.
+         T1.6 replaces it with the real Nav2 robot under the same name. -->
+    <model name="robot">
+      <static>true</static>
+      <pose>1 0 0.15 0 0 0</pose>
+      <link name="base_link">
+        <collision name="c"><geometry><box><size>0.5 0.4 0.3</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.5 0.4 0.3</size></box></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Fixed overhead camera looking straight down at the corridor centre; image width runs along the corridor. -->
+    <model name="overhead_camera">
+      <static>true</static>
+      <pose>10 0 14 0 1.5708 1.5708</pose>
+      <link name="link">
+        <sensor name="overhead" type="camera">
+          <camera>
+            <horizontal_fov>1.4</horizontal_fov>
+            <image><width>640</width><height>360</height></image>
+            <clip><near>0.1</near><far>50</far></clip>
+          </camera>
+          <always_on>1</always_on>
+          <update_rate>10</update_rate>
+          <visualize>false</visualize>
+          <topic>overhead_camera</topic>
+        </sensor>
+      </link>
+    </model>
+
+  </world>
+</sdf>

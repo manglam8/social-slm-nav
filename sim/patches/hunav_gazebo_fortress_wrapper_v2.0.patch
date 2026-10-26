@@ -1,0 +1,24 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dcfed5b..bd92f85 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -79,7 +79,6 @@ install(TARGETS HuNavSystemPluginIGN #HuNavActorPluginIGN
+   ARCHIVE DESTINATION lib
+   LIBRARY DESTINATION lib
+   #LIBRARY DESTINATION /usr/lib/x86_64-linux-gnu/ign-gazebo-6/plugins
+-  LIBRARY DESTINATION ${ignition-gazebo6_PLUGIN_PATH}
+   RUNTIME DESTINATION bin
+ )
+ 
+diff --git a/src/HuNavSystemPlugin_fortress.cpp b/src/HuNavSystemPlugin_fortress.cpp
+index 426261f..a01271e 100644
+--- a/src/HuNavSystemPlugin_fortress.cpp
++++ b/src/HuNavSystemPlugin_fortress.cpp
+@@ -1370,6 +1370,7 @@ void HuNavSystemPluginIGN::PreUpdate(const gz::sim::UpdateInfo& _info, gz::sim::
+       auto agents = updated_agents.agents;
+       for (const auto& a : agents)
+       {
++        if (a.goals.empty()) continue;  // patched (T1.5): no goals left after the final goal with cyclic_goals false
+         double goalx = a.goals[0].position.x;
+         double goaly = a.goals[0].position.y;
+         double currx = a.position.position.x;

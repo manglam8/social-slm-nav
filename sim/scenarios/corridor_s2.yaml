@@ -1,0 +1,62 @@
+# T1.5 scenario S2: pedestrians start at the far end and walk toward the robot (-x).
+# Starting values (log in DECISIONS.md): 2 pedestrians, max_vel 1.0 m/s, start 15-17 m ahead.
+hunav_loader:
+  ros__parameters:
+    yaml_base_name: corridor_s2
+    simulator: Gazebo Fortress
+    map: corridor
+    publish_people: true
+    global_goals:
+      1:
+        x: 0.5
+        y: 0.5
+      2:
+        x: 0.5
+        y: -0.5
+    agents:
+      - agent1
+      - agent2
+    agent1:
+      id: 1
+      group_id: -1
+      skin: 1
+      max_vel: 1.0
+      radius: 0.4
+      goal_radius: 0.3
+      cyclic_goals: false
+      init_pose:
+        x: 18.0
+        y: 0.4
+        z: 1.250
+        h: 3.1416
+      behavior:
+        type: Regular
+        configuration: 0
+        goal_force_factor: 2.0
+        obstacle_force_factor: 10.0
+        social_force_factor: 5.0
+        other_force_factor: 20.0
+      goals:
+        - 1
+    agent2:
+      id: 2
+      group_id: -1
+      skin: 3
+      max_vel: 1.0
+      radius: 0.4
+      goal_radius: 0.3
+      cyclic_goals: false
+      init_pose:
+        x: 16.0
+        y: -0.4
+        z: 1.250
+        h: 3.1416
+      behavior:
+        type: Regular
+        configuration: 0
+        goal_force_factor: 2.0
+        obstacle_force_factor: 10.0
+        social_force_factor: 5.0
+        other_force_factor: 20.0
+      goals:
+        - 2

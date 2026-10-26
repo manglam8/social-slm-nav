@@ -16,3 +16,4 @@ Log every design decision here **before** looking at results that depend on it: 
 | | T2.2 | B2 choice (Social Force or ORCA): | | |
 | | T2.4 | Trajectory-intersection horizon and distance threshold: | | |
 | | T2.5 | ETH/UCY encounter filters and window length: | | |
+| 2026-10-25 | T1.5 | Corridor 20 m x 3.0 m; S1: 2 agents at x 5 and 7, +x, 0.4 m/s; S2: 2 agents at x 18 and 16, -x, 1.0 m/s; cyclic_goals false; overhead camera at 14 m, 640x360 | Starting values: wide enough for two people to pass; S1 slower than the robot; single pass so people do not return toward the robot; lower camera resolution for the VM without GPU | Kumar |
