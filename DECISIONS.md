@@ -16,3 +16,4 @@ Log every design decision here **before** looking at results that depend on it: 
 | | T2.2 | B2 choice (Social Force or ORCA): | | |
 | | T2.4 | Trajectory-intersection horizon and distance threshold: | | |
 | | T2.5 | ETH/UCY encounter filters and window length: | | |
+| 2026-10-25 | T1.4 | HuNavSim v2.0 built natively in ~/hunav_ws (not the containers); hunav_behavior_tree_generator and hunav_rviz2_panel skipped | Native build worked in under a minute; the two skipped packages are not used and need Gazebo Classic/OpenAI or a GUI | Kumar |
