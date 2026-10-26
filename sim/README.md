@@ -119,7 +119,10 @@ Obstacle name: v, position [1,0]
 $ ign service -l | grep /control
 ```
 
-### Status
+### Status (corrected after reading the patched S1 run)
 
-- S1: launches with one command, people walk end to end inside the corridor, overhead camera works; see the outputs above for the patched run.
-- S2: files written, not yet run (next step: bash sim/launch_corridor.sh S2 and the same /people check).
+- The patch stops the segfault, but S1 does NOT pass yet:
+  1. After reaching its final goal (x ~18.6 at t+60 s wall) each agent turns round and walks back toward the start (agent1 at x 5.5 by t+150 s). With cyclic_goals false and no goals left, HuNavSim apparently sends the agent back toward the origin or its start.
+  2. Gazebo froze about 3 min into the run with no crash in the log (/people stopped after t+150 s). Cause not confirmed; one hypothesis is the plugin waiting up to 150 ms per step on a failing /compute_agents service. See freeze_tail output in the PR.
+- Proposal for T1.5 (to agree): open both corridor ends and put goals far outside (S1 x 40, S2 x -20), with the run time limit shorter than the time people need to reach them, so no agent ever reaches its final goal during a run.
+- S2: files written, not yet run.
