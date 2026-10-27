@@ -24,3 +24,22 @@ All thresholds (closeness, angle limits, window length, group filter) go in `DEC
 | --- | --- | --- | --- |
 | Same direction | | | |
 | Opposite direction | | | |
+
+## ETH/UCY source files (T1.11)
+
+OpenTraj commit 97ec1d5e1b579f26febeaa9083705952deac338a, sparse checkout of obsmat/H/groups/info files only.
+Loader: `python3 human_ref/load_ethucy.py` writes `human_ref/derived/ethucy.csv` (scene, person, t, x, y) and one track plot per scene.
+
+| Scene | File | Units | Video fps | Frames per annotation | Time step |
+| --- | --- | --- | --- | --- | --- |
+| eth | ETH/seq_eth/obsmat.txt | m | 15 (derived) | 6 | 0.4 s |
+| hotel | ETH/seq_hotel/obsmat.txt | m | 25 | 10 | 0.4 s |
+| zara01 | UCY/zara01/obsmat.txt | m | 25 | 10 | 0.4 s |
+| zara02 | UCY/zara02/obsmat.txt | m | 25 | 10 | 0.4 s |
+| univ | UCY/students03/obsmat.txt | m | 25 | 10 | 0.4 s |
+
+The 0.4 s step is stated in the ETH info.txt files and checked by the loader against each file's velocity columns.
+ETH's 15 fps follows from 0.4 s per annotation and 6 frames per annotation. obsmat columns: frame, person, x, z, y, vx, vz, vy (z unused).
+Metres come from the dataset authors' homographies; absolute scale cannot be checked here beyond walking speeds.
+Univ has one gap (one person is missing one sample). Its median speed is lower than the other scenes; T2.5's standing-person filter matters most there.
+Not used: students001 and zara03 (4-column files with no frame-rate info), students003.txt (disagrees with obsmat after a best-fit affine transform), biwi_eth_10fps.txt (displacement per step does not match info.txt timing).
