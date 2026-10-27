@@ -3,18 +3,16 @@ a0_decision_node:
   ros__parameters:
     model: "qwen2.5:0.5b"
     interval_s: 2.0          # starting value
-    enforce_input_freshness: false  # retain missing-data guards; allow stale receipts
-    enforce_decision_expiry: false # retain age diagnostics; allow aged decisions
     radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
     lookahead_m: 3.0         # starting value
     offset_m: 0.8            # starting value
     phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
     world_name: "TODO_world_name"   # check with: ign service -l | grep control
     people_topic: "/people"
-    odom_topic: "/odom"
     goal_frame: "map"
     # REQUIRED at launch: goal_x and goal_y (finite numeric coordinates).
-    # No defaults: endpoint, frame and final heading await Kumar's corridor world.
-    # See README.md for runtime parameter instructions.
+    # No endpoint defaults: map coordinates still require confirmation.
+    # Confirmed final heading: yaw 0 (+X) in both S1 and S2.
+    # See ros2_ws/src/decision_node/README.md for runtime parameter instructions.
     ollama_url: "http://localhost:11434"
     use_sim_time: true

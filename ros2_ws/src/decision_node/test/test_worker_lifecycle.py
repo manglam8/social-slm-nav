@@ -5,9 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from test_freshness import node_module
-from test_sensor_freshness import crowd, gate, odom
-from test_shutdown import lifecycle
+from conftest import crowd, robot_tf
 
 
 class ControlledWorker:
@@ -68,7 +66,6 @@ def lifecycle_worker(gate, monkeypatch):
     node.nav.send_goal_async.side_effect = lambda goal: (
         unlocked(goal), NS(done=lambda: False, result=Mock()))[1]
     node.pub.publish.side_effect = unlocked
-    node._on_odom(odom())
     node._on_people(crowd())
     return NS(module=module, node=node, clock=clock, workers=workers)
 
@@ -87,12 +84,8 @@ def assert_abandoned(state):
     assert not state.node.busy
 
 
-@pytest.mark.parametrize("freshness", [False, True])
-@pytest.mark.parametrize("expiry", [False, True])
-def test_flags_preserve_worker_reservation_and_shutdown(lifecycle_worker, freshness, expiry):
+def test_worker_reservation_and_shutdown(lifecycle_worker):
     state = lifecycle_worker
-    state.node.enforce_input_freshness = freshness
-    state.node.enforce_decision_expiry = expiry
     worker = start(state)
     state.node._tick()
     assert state.workers == [worker]  # No overlapping worker.
@@ -199,23 +192,17 @@ def test_shutdown_before_server_wait(lifecycle_worker):
     assert_abandoned(state)
 
 
-def test_shutdown_before_goal_submission(lifecycle_worker, monkeypatch):
+def test_shutdown_before_goal_submission(lifecycle_worker):
     state = lifecycle_worker
     worker = start(state)
-    check = state.module.decision_expiry
-    calls = []
 
-    def expiry(*args):
-        calls.append(args)
-        result = check(*args)
-        if len(calls) == 2:
-            state.node._stopping.set()
-        return result
+    def stop_after_wait(**kwargs):
+        state.node._stopping.set()
+        return True
 
-    monkeypatch.setattr(state.module, "decision_expiry", expiry)
+    state.node.nav.wait_for_server.side_effect = stop_after_wait
     worker.run()
     state.node.nav.wait_for_server.assert_called_once()
-    assert len(calls) == 2
     assert_abandoned(state)
 
 

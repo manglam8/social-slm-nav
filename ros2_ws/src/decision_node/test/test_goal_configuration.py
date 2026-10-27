@@ -4,8 +4,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from test_freshness import node_module
-from test_shutdown import lifecycle
 
 
 @pytest.fixture
@@ -75,7 +73,7 @@ def test_explicit_numeric_coordinates_include_zero(configured, x, y):
     assert all(state.declarations[name].type_ in ("INTEGER", "DOUBLE")
                for name in ("goal_x", "goal_y"))
     state.cls.destroy_node.assert_not_called()
-    assert state.cls.create_subscription.call_count == 2
+    assert state.cls.create_subscription.call_count == 1
     state.module.ActionClient.assert_called_once()
     state.cls.create_timer.assert_called_once()
 
@@ -95,4 +93,16 @@ def test_invalid_goal_constructor_cleans_node_and_ros_context(configured, reques
     shutdown.cleanup.assert_called_once_with()
     shutdown.uninstall.assert_called_once_with()
     assert not shutdown.context.active
+    assert_no_work(state)
+
+
+@pytest.mark.parametrize("frame", ["odom", "base_link", "", " map", "/map"])
+def test_goal_frame_must_equal_map_before_entities(configured, frame):
+    state = configured
+    state.overrides.update(goal_frame=frame, goal_x=0.0, goal_y=0.0)
+    with pytest.raises(ValueError, match="goal_frame must equal map"):
+        state.cls()
+    state.cls.destroy_node.assert_called_once_with()
+    state.module.Buffer.assert_not_called()
+    state.module.TransformListener.assert_not_called()
     assert_no_work(state)

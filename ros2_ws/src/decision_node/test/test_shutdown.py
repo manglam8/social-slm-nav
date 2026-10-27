@@ -1,50 +1,10 @@
 """Mocked entry-point lifecycle tests; no ROS graph, signals, or workers run."""
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from test_freshness import node_module
-
-
-class ExternalShutdownException(Exception):
-    """Test stand-in for the executor's external shutdown notification."""
-
-
-@pytest.fixture
-def lifecycle(node_module, monkeypatch):
-    module = node_module
-    events = []
-    context = SimpleNamespace(active=True, shutdown_count=0)
-
-    def try_shutdown():
-        events.append("try_shutdown")
-        # Model the installed Humble Context.try_shutdown() idempotency contract.
-        if context.active:
-            context.active = False
-            context.shutdown_count += 1
-
-    cleanup = Mock(side_effect=try_shutdown)
-    uninstall = Mock(side_effect=lambda: events.append("uninstall"))
-    for name, exports in {
-        "rclpy.executors": {"ExternalShutdownException": ExternalShutdownException},
-        "rclpy.utilities": {"try_shutdown": cleanup},
-        "rclpy.signals": {"uninstall_signal_handlers": uninstall},
-    }.items():
-        stub = ModuleType(name)
-        stub.__dict__.update(exports)
-        monkeypatch.setitem(sys.modules, name, stub)
-    node = SimpleNamespace(
-        destroy_node=Mock(side_effect=lambda: events.append("destroy")),
-        prepare_shutdown=Mock(side_effect=lambda: (events.append("prepare"), True)[1]))
-    constructor = Mock(side_effect=lambda: (events.append("construct"), node)[1])
-    monkeypatch.setattr(module, "A0Node", constructor)
-    module.rclpy.init = Mock(side_effect=lambda: events.append("init"))
-    module.rclpy.spin = Mock(side_effect=lambda actual: events.append("spin"))
-    module.rclpy.shutdown = Mock(side_effect=AssertionError("unconditional shutdown forbidden"))
-    return SimpleNamespace(module=module, events=events, context=context, node=node,
-                           constructor=constructor, cleanup=cleanup, uninstall=uninstall)
+from conftest import ExternalShutdownException
 
 
 def assert_cleaned(state, constructed=True):

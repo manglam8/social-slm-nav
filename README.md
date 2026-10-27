@@ -52,35 +52,7 @@ social-slm-nav/
    source install/setup.bash
    ```
 
-## A0 corridor goal configuration
-
-A0 requires explicit `goal_x` and `goal_y` runtime parameters. Both must be finite
-numbers in `goal_frame` (default `map`); explicit zero is accepted. Missing,
-partial, boolean, string, NaN or infinite coordinates fail startup before A0
-subscriptions, its Nav2 action client or inference timer are created.
-
-After sourcing the built workspace, supply team-confirmed values through a ROS
-parameter file or `-p` overrides. This shell template requires values rather than
-providing example coordinates:
-
-```bash
-ros2 run decision_node a0_node --ros-args --params-file configs/a0.yaml \
-  -p "goal_x:=${A0_GOAL_X:?set the confirmed robot endpoint x}" \
-  -p "goal_y:=${A0_GOAL_Y:?set the confirmed robot endpoint y}"
-```
-
-Coordinates, coordinate frame and final heading remain pending confirmation from
-Kumar's actual corridor world. Record the confirmed robot endpoint and its source
-in `DECISIONS.md`; pedestrian placements and corridor dimensions do not establish
-that endpoint. Override `goal_frame` if the confirmed frame differs from `map`.
-A0 performs no TF conversion: input positions and endpoint coordinates must
-already share the selected frame.
-
-Each Nav2 request contains the avoidance waypoint first and the fixed corridor
-endpoint second, with a shared timestamp and frame. Both poses retain the latest
-robot yaw under the existing straight-corridor orientation policy; this is not a
-confirmed terminal heading. A0 does not automatically navigate when no pedestrian
-is selected for inference.
+A0 setup and behavior: [decision_node documentation](ros2_ws/src/decision_node/README.md).
 
 ## How we work
 
