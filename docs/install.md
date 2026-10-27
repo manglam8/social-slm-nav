@@ -4,6 +4,21 @@ Write **every command you actually ran** here, in order, so the next machine tak
 
 Target: Ubuntu 22.04, ROS 2 Humble, Gazebo Fortress.
 
+## Quick start: new 4421 lab VM (read this first)
+
+On the EECS host (EA or Crimson machine), with the VM shut down:
+
+    eecsvm install 4421    # once; never run eecsvm reset unless you want to delete all your VMs
+    VBoxManage modifyvm 4421 --memory 12288 --cpus 6
+    eecsvm start 4421
+
+Inside the VM:
+
+    git clone git@github.com:manglam8/social-slm-nav.git ~/social-slm-nav
+    cd ~/social-slm-nav && bash scripts/setup_node.sh    # must end with "Setup OK"
+
+Do not start with the plain `sudo apt install ...` commands in section 1. On the 4421 image they fail with EXPKEYSIG F42ED6FBAB17C654 and then 404 errors, because the image's ROS signing key has expired; `setup_node.sh` refreshes the key first. Sections 1 and 2 are the original template, kept for reference; the log at the end records what was actually run.
+
 ## 1. ROS 2 Humble and Nav2 (T1.3)
 
 Follow the official Debian install guide:
@@ -80,3 +95,30 @@ ollama pull llama3.2:3b
 | Date | Machine | Command | Notes |
 | --- | --- | --- | --- |
 | | | | |
+
+## Log: lab VM, Oct 25, 2026 (Kumar, host ea04, eecsvm 4421)
+
+Base image: Ubuntu 22.04.5 with ROS 2 Humble (ros-humble-desktop 0.10.0, July 2024 build); colcon present. Not installed: Nav2, ros_gz, rosdep, Gazebo. sudo works for user "common".
+
+On the EECS host, with the VM shut down ("Send the shutdown signal"). Image default was 4096 MB and 2 CPUs:
+
+    VBoxManage modifyvm 4421 --memory 12288 --cpus 6
+    eecsvm start 4421
+
+Then, inside the VM, run `bash scripts/setup_node.sh`: it does everything below in one go. The steps below record what was done by hand the first time.
+
+Inside the VM. The first apt update failed with EXPKEYSIG F42ED6FBAB17C654 (the image's ROS key had expired), and every ROS package then returned 404 because apt fell back to the image's old index. Nothing was installed by that attempt. Fix and install:
+
+    sudo wget -qO /usr/share/keyrings/ros-archive-keyring.gpg https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
+    sudo apt update
+    sudo apt full-upgrade -y
+    sudo apt install -y ros-humble-navigation2 ros-humble-nav2-bringup ros-humble-ros-gz python3-colcon-common-extensions python3-rosdep git lsb-release wget gnupg
+    sudo rosdep init && rosdep update
+
+Gazebo: ros-humble-ros-gz pulled in Gazebo Sim 6.18.0 (Fortress), so the OSRF repository step was not needed.
+
+Checks passed: nav2_mppi_controller, nav2_smac_planner and ros_gz_bridge listed; `timeout 20 ign gazebo -s -r shapes.sdf` exited 124 (ran the full 20 s); `bash scripts/setup_node.sh` ended with "Setup OK" (installed versions: navigation2 1.1.20, ros-gz 0.244.26).
+
+Disk: /opt/ros/humble is 366 MB; / went from 20G to 21G used (df, rounded), 17 GB free of 39 GB after install.
+
+Review run (Huiling, Oct 26, host ruby, 4421 VM with 12 GB / 6 CPUs): `bash scripts/setup_node.sh` ended with "Setup OK" without help; nav2_mppi_controller and nav2_smac_planner listed; `ign gazebo shapes.sdf` opens in the GUI; headless test exits 124. Disk after the script: 39G size, 21G used, 16G available; /opt/ros/humble 366M. Her "after" matches ours (21G used), which supports the 20G "before" figure, but an independent "before" (`df -h /` before running the script) is still to be measured on the next fresh VM.
