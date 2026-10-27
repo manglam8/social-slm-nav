@@ -18,3 +18,4 @@ Log every design decision here **before** looking at results that depend on it: 
 | | T2.2 | B2 choice (Social Force or ORCA): | | |
 | | T2.4 | Trajectory-intersection horizon and distance threshold: | | |
 | | T2.5 | ETH/UCY encounter filters and window length: | | |
+| 2026-10-27 | Process | Squash and merge only; PR title (task ID first) is the commit message; delete merged branches with git branch -D | One commit per task on main; review-fix commits stay in the PR | team |
