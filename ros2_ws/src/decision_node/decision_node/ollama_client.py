@@ -55,6 +55,7 @@ class Reply:
     prompt_eval_count: Optional[int]   # prompt tokens reported by Ollama
     error: Optional[str] = None
     extra: dict = field(default_factory=dict)
+    metadata_error: Optional[str] = None
 
 
 def validate(parsed: Any, schema: dict) -> bool:
@@ -119,6 +120,8 @@ def ask(model: str, prompt: str, schema: dict = A0_SCHEMA, url: str = DEFAULT_UR
     if not validate(parsed, schema):
         return failed("Generated JSON does not match the decision schema")
 
+    metadata = {}
+    metadata_errors = []
     for key in ("total_duration", "eval_count", "prompt_eval_count"):
         if key not in data:
             continue
@@ -126,14 +129,17 @@ def ask(model: str, prompt: str, schema: dict = A0_SCHEMA, url: str = DEFAULT_UR
         numeric = type(value) in (int, float) if key == "total_duration" else type(value) is int
         if (not numeric or value < 0
                 or (isinstance(value, float) and not math.isfinite(value))):
-            return failed(f"Invalid {key}: expected a finite nonnegative "
-                          + ("number" if key == "total_duration" else "integer"))
+            metadata_errors.append(f"Invalid {key}: expected a finite nonnegative "
+                                   + ("number" if key == "total_duration" else "integer"))
+            continue
+        metadata[key] = value
 
-    td = data.get("total_duration")
+    td = metadata.get("total_duration")
     try:
         duration_s = td / 1e9 if td is not None else None
     except OverflowError:
-        return failed("Invalid total_duration: too large to convert to seconds")
+        duration_s = None
+        metadata_errors.append("Invalid total_duration: too large to convert to seconds")
     return Reply(
         model=model,
         prompt=prompt,
@@ -142,6 +148,7 @@ def ask(model: str, prompt: str, schema: dict = A0_SCHEMA, url: str = DEFAULT_UR
         valid=True,
         wall_s=max(0.0, time.perf_counter() - t0),
         total_duration_s=duration_s,
-        eval_count=data.get("eval_count"),
-        prompt_eval_count=data.get("prompt_eval_count"),
+        eval_count=metadata.get("eval_count"),
+        prompt_eval_count=metadata.get("prompt_eval_count"),
+        metadata_error="; ".join(metadata_errors) or None,
     )

@@ -12,5 +12,9 @@ a0_decision_node:
     world_name: "TODO_world_name"   # check with: ign service -l | grep control
     people_topic: "/people"
     odom_topic: "/odom"
+    goal_frame: "map"
+    # REQUIRED at launch: goal_x and goal_y (finite numeric coordinates).
+    # No defaults: endpoint, frame and final heading await Kumar's corridor world.
+    # See README.md for runtime parameter instructions.
     ollama_url: "http://localhost:11434"
     use_sim_time: true

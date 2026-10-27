@@ -58,8 +58,8 @@ def gate(node_module, monkeypatch):
     node._state_lock = threading.Lock()
     node._stopping = threading.Event()
     node._worker = None
-    node._nav_goals = {}
-    node._next_submission_id = 0
+    node.goal_frame = "map"
+    node.goal_x, node.goal_y = 10.0, 2.0  # Synthetic unit-test endpoint.
     node.pose, node.people = None, ()
     node.odom_received = node.people_received = None
     node._odom_frames = (None, None)

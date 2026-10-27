@@ -31,16 +31,18 @@ def node_module(monkeypatch):
     exports = {
         "rclpy": {},
         "rclpy.exceptions": {"InvalidHandle": type("InvalidHandle", (Exception,), {})},
+        "rcl_interfaces": {},
+        "rcl_interfaces.msg": {"ParameterDescriptor": SimpleNamespace},
         "rclpy.action": {"ActionClient": Mock()},
         "rclpy.node": {"Node": type("Node", (), {"__init__": lambda self, name: None})},
-        "geometry_msgs": {}, "geometry_msgs.msg": {"PoseStamped": Mock()},
+        "geometry_msgs": {}, "geometry_msgs.msg": {"PoseStamped": Mock(side_effect=lambda: SimpleNamespace(
+            header=SimpleNamespace(frame_id="", stamp=None),
+            pose=SimpleNamespace(position=SimpleNamespace(x=0.0, y=0.0, z=0.0),
+                                 orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=0.0))))},
         "nav2_msgs": {}, "nav2_msgs.action": {"NavigateThroughPoses": Mock()},
         "nav_msgs": {}, "nav_msgs.msg": {"Odometry": Mock()},
         "people_msgs": {}, "people_msgs.msg": {"People": Mock()},
         "std_msgs": {}, "std_msgs.msg": {"String": SimpleNamespace},
-        "action_msgs": {}, "action_msgs.msg": {"GoalStatus": SimpleNamespace(
-            STATUS_UNKNOWN=0, STATUS_ACCEPTED=1, STATUS_EXECUTING=2,
-            STATUS_CANCELING=3, STATUS_SUCCEEDED=4, STATUS_CANCELED=5, STATUS_ABORTED=6)},
         "run_harness": {}, "run_harness.world_control": {"PausedWorld": Mock()},
     }
     for name, attributes in exports.items():
@@ -58,18 +60,25 @@ def test_a0_parameter_and_config_defaults(node_module, monkeypatch):
     cls = node_module.A0Node
     defaults = {}
 
-    def declare(self, name, default):
+    def declare(self, name, default=None, descriptor=None):
         defaults[name] = default
+        if name in ("goal_x", "goal_y"):
+            assert default is None and descriptor.dynamic_typing
+            return SimpleNamespace(value=0.0)
         return SimpleNamespace(value=default)
 
     monkeypatch.setattr(cls, "declare_parameter", declare, raising=False)
     for name in ("create_subscription", "create_publisher", "create_timer"):
         monkeypatch.setattr(cls, name, Mock(), raising=False)
     node = cls()
+    assert defaults["goal_x"] is None and defaults["goal_y"] is None
+    assert node.goal_x == node.goal_y == 0.0
+    assert defaults["goal_frame"] == node.goal_frame == "map"
     assert node.enforce_input_freshness is False
     assert node.enforce_decision_expiry is False
     assert defaults["model"] == node.model == "qwen2.5:0.5b"
     config = (Path(__file__).resolve().parents[4] / "configs" / "a0.yaml").read_text()
+    assert 'goal_frame: "map"' in config
     assert "enforce_input_freshness: false" in config
     assert "enforce_decision_expiry: false" in config
     assert 'model: "qwen2.5:0.5b"' in config
@@ -94,8 +103,7 @@ def test_tick_to_telemetry_preserves_dispatch(node_module, monkeypatch, phase, v
     node._state_lock = threading.Lock()
     node._stopping = threading.Event()
     node._worker = None
-    node._nav_goals = {}
-    node._next_submission_id = 0
+    node.goal_frame = "map"
     node.radius_m, node.busy = 10.0, False
     node.world, node.model, node.ollama_url = "world", "model", "http://unused"
     node.pub, node._send = Mock(), Mock()
@@ -161,6 +169,7 @@ def test_tick_to_telemetry_preserves_dispatch(node_module, monkeypatch, phase, v
     data = json.loads(node.pub.publish.call_args.args[0].data)
     expected_age = elapsed if phase == 2 else None
     assert data == {
+        "metadata_error": None,
         "t": 900.0, "phase": phase, "paused_ok": True, "model": "model",
         "prompt": module.ask.call_args.args[1], "raw": reply.raw,
         "decision": "LEFT" if valid else None, "valid": valid,

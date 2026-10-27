@@ -107,7 +107,7 @@ def test_independent_enforcement_flags_and_telemetry(dispatch, freshness, expiry
     assert data["decision_outdated"] is (phase == 2)
     assert data["valid"] is True and data["decision"] == "LEFT"
     assert node.nav.send_goal_async.call_count == (0 if expired else 1)
-    assert len(node._nav_goals) == (0 if expired else 1)
+    assert node.nav.send_goal_async.call_count == (0 if expired else 1)
     module.PausedWorld.assert_called_once_with("world", enabled=(phase == 1))
     assert not node.busy
 
@@ -154,6 +154,7 @@ def test_real_dispatch_boundaries_and_preserved_telemetry(dispatch, age, status)
     run_worker(node, pending)
     data = telemetry(node)
     assert data == {
+        "metadata_error": None,
         "t": 10.0 + age, "phase": 2, "paused_ok": True, "model": "model",
         "prompt": module.ask.call_args.args[1], "raw": reply.raw,
         "decision": "LEFT", "valid": True, "wall_s": 0.2,
@@ -341,4 +342,18 @@ def test_expiry_allows_later_fresh_attempt_without_immediate_retry(dispatch):
     node._on_people(crowd())
     run_worker(node, pending)
     assert telemetry(node)["dispatch_status"] == "submitted"
+    node.nav.send_goal_async.assert_called_once()
+
+
+def test_metadata_error_is_telemetry_only_and_does_not_block_dispatch(dispatch):
+    module, node, clock, pending = dispatch
+    module.ask.side_effect = None
+    module.ask.return_value = Reply(
+        "model", "prompt", '{"decision":"RIGHT"}', {"decision": "RIGHT"},
+        True, 0.1, None, 4, None, metadata_error="Invalid total_duration")
+    run_worker(node, pending)
+    data = telemetry(node)
+    assert data["valid"] and data["decision"] == "RIGHT"
+    assert data["error"] is None and data["metadata_error"] == "Invalid total_duration"
+    assert data["dispatch_status"] == "submitted"
     node.nav.send_goal_async.assert_called_once()

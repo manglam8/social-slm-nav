@@ -172,17 +172,15 @@ def test_signal_cleanup_error_is_not_hidden(lifecycle):
     state.uninstall.assert_called_once_with()
 
 
-def test_live_worker_skips_destruction_but_still_cleans_context(lifecycle):
+def test_worker_cannot_destroy_its_own_node(lifecycle):
     state = lifecycle
-    state.node.prepare_shutdown.side_effect = lambda: (state.events.append("prepare"), False)[1]
-    assert state.module.main() is None
-    state.node.prepare_shutdown.assert_called_once_with()
+    state.node.prepare_shutdown.return_value = False
+    state.node.prepare_shutdown.side_effect = None
+    with pytest.raises(RuntimeError, match="inference worker"):
+        state.module.main()
     state.node.destroy_node.assert_not_called()
-    assert state.module._shutdown_retained_nodes == [state.node]
-    assert state.events == ["init", "construct", "spin", "prepare", "try_shutdown", "uninstall"]
     state.cleanup.assert_called_once_with()
     state.uninstall.assert_called_once_with()
-    assert not state.context.active
 
 
 def test_worker_cleanup_error_still_cleans_context(lifecycle):

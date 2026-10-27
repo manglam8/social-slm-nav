@@ -36,7 +36,7 @@ class ControlledWorker:
     def is_alive(self):
         return self.alive
 
-    def join(self, *, timeout):
+    def join(self, *, timeout=None):
         self.joins.append(timeout)
         if self.on_join:
             self.on_join()
@@ -97,7 +97,7 @@ def test_flags_preserve_worker_reservation_and_shutdown(lifecycle_worker, freshn
     state.node._tick()
     assert state.workers == [worker]  # No overlapping worker.
     assert not state.node.prepare_shutdown()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
     worker.run()
     assert not worker.is_alive()
     state.module.ask.assert_not_called()
@@ -131,7 +131,7 @@ def test_shutdown_after_registration_before_inference(lifecycle_worker):
     state = lifecycle_worker
     worker = start(state)
     assert not state.node.prepare_shutdown()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
     worker.run()
     state.module.ask.assert_not_called()
     state.module.PausedWorld.assert_not_called()
@@ -146,14 +146,14 @@ def test_shutdown_during_http_discards_returned_reply(lifecycle_worker):
 
     def blocked_http(*args, **kwargs):
         assert not state.node._state_lock.locked()
-        assert not state.node.prepare_shutdown()  # Simulated join timeout during HTTP.
+        assert not state.node.prepare_shutdown()  # Simulated worker still executing HTTP.
         return infer(*args, **kwargs)
 
     state.module.ask.side_effect = blocked_http
     worker.run()
     state.module.ask.assert_called_once()
     state.node.get_clock.assert_not_called()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
     assert_abandoned(state)
 
 
@@ -187,11 +187,11 @@ def test_shutdown_before_telemetry_publication(lifecycle_worker, monkeypatch):
 def test_shutdown_before_server_wait(lifecycle_worker):
     state = lifecycle_worker
     worker = start(state)
-    pose = state.module.PoseStamped.return_value
+    pose_factory = state.module.PoseStamped.side_effect
 
     def prepare_pose():
         state.node._stopping.set()
-        return pose
+        return pose_factory()
 
     state.module.PoseStamped.side_effect = prepare_pose
     worker.run()
@@ -235,7 +235,7 @@ def test_shutdown_inside_nav_operation_keeps_worker_tracked(lifecycle_worker, op
 
     getattr(state.node.nav, operation).side_effect = in_progress
     worker.run()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
     state.node.pub.publish.assert_not_called()
     state.node.get_logger.assert_not_called()  # No ROS logging after observed stop.
     if operation == "send_goal_async":
@@ -255,15 +255,15 @@ def test_join_allows_cleanup_to_acquire_state_lock(lifecycle_worker):
 
     worker.on_join = finish_on_join
     assert state.node.prepare_shutdown()
-    assert worker.joins == [1.0] and not state.node.busy
+    assert worker.joins == [None] and not state.node.busy
     assert state.node._worker is worker  # Retained until known terminated.
 
 
-def test_timeout_does_not_wait_for_http_or_clear_busy(lifecycle_worker):
+def test_incomplete_test_worker_does_not_clear_busy(lifecycle_worker):
     state = lifecycle_worker
     worker = start(state)
     assert not state.node.prepare_shutdown()
-    assert worker.joins == [1.0] and worker.is_alive() and state.node.busy
+    assert worker.joins == [None] and worker.is_alive() and state.node.busy
     state.node._tick()
     assert len(state.workers) == 1
     worker.run()
@@ -287,7 +287,7 @@ def test_completed_worker_allows_destruction(lifecycle_worker):
     state.node.pub.publish.assert_called_once()
     assert not worker.is_alive() and not state.node.busy
     assert state.node.prepare_shutdown()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
 
 
 def test_busy_release_cannot_hide_a_still_alive_worker(lifecycle_worker):
@@ -371,33 +371,64 @@ def test_shutdown_cannot_miss_concurrent_worker_startup(lifecycle_worker):
     assert not starter.is_alive() and not stopper.is_alive() and failures == []
     assert results == [False] and state.node._stopping.is_set()
     worker = state.workers[0]
-    assert worker.joins == [1.0]
+    assert worker.joins == [None]
     worker.run()
     assert_abandoned(state)
 
 
-@pytest.mark.parametrize("finishes_during_join", [False, True])
-def test_main_destroys_only_after_actual_worker_quiescence(
-        lifecycle_worker, lifecycle, finishes_during_join):
+def test_main_destroys_only_after_actual_worker_quiescence(lifecycle_worker, lifecycle):
     state = lifecycle_worker
     worker = start(state)
-    state.node.destroy_node = Mock()
+    state.node.destroy_node = Mock(side_effect=lambda: (
+        pytest.fail("destroyed live worker") if worker.is_alive() else None))
     lifecycle.constructor.side_effect = lambda: state.node
-    if finishes_during_join:
-        worker.on_join = worker.run
+    worker.on_join = worker.run
     state.module.main()
-    assert worker.joins == [1.0]
+    assert worker.joins == [None] and not worker.is_alive()
+    state.node.destroy_node.assert_called_once_with()
     lifecycle.cleanup.assert_called_once_with()
     lifecycle.uninstall.assert_called_once_with()
-    if finishes_during_join:
-        assert not worker.is_alive()
-        state.node.destroy_node.assert_called_once_with()
-        assert state.module._shutdown_retained_nodes == []
-    else:
-        assert worker.is_alive()
-        state.node.destroy_node.assert_not_called()
-        assert state.module._shutdown_retained_nodes == [state.node]
-        worker.run()  # Late completion must not trigger delayed/indirect destruction.
-        state.node.destroy_node.assert_not_called()
-        assert state.module._shutdown_retained_nodes == [state.node]
     assert_abandoned(state)
+
+
+def test_shutdown_waits_for_real_worker_exit_before_destruction(lifecycle_worker, lifecycle):
+    state = lifecycle_worker
+    entered_join, release_worker = threading.Event(), threading.Event()
+    failures = []
+
+    def inference():
+        release_worker.wait()
+        with state.node._state_lock:
+            state.node.busy = False
+
+    class ObservedWorker(threading.Thread):
+        def join(self, timeout=None):
+            assert timeout is None
+            assert not state.node._state_lock.locked()
+            entered_join.set()
+            return super().join(timeout)
+
+    worker = ObservedWorker(target=inference, daemon=True)
+    state.node._worker, state.node.busy = worker, True
+    worker.start()
+    state.node.destroy_node = Mock(side_effect=lambda: (
+        pytest.fail("destroyed live worker") if worker.is_alive() else None))
+    lifecycle.constructor.side_effect = lambda: state.node
+
+    def shutdown():
+        try:
+            state.module.main()
+        except BaseException as exc:
+            failures.append(exc)
+
+    stopper = threading.Thread(target=shutdown)
+    stopper.start()
+    try:
+        assert entered_join.wait(timeout=2.0)
+        assert stopper.is_alive() and state.node._stopping.is_set()
+        state.node.destroy_node.assert_not_called()
+    finally:
+        release_worker.set()
+        stopper.join(timeout=2.0)
+    assert not stopper.is_alive() and not worker.is_alive() and failures == []
+    state.node.destroy_node.assert_called_once_with()

@@ -61,7 +61,7 @@ def test_valid_decisions_and_request_contract(post, decision):
 def test_valid_optional_metadata(post, metadata):
     respond(post, {"response": '{"decision":"LEFT"}', **metadata})
     reply = ask("model", "prompt")
-    assert reply.valid
+    assert reply.valid and reply.metadata_error is None
     duration = metadata.get("total_duration")
     assert reply.total_duration_s == (duration / 1e9 if duration is not None else None)
     assert reply.eval_count == metadata.get("eval_count")
@@ -124,7 +124,10 @@ def test_invalid_metadata(post, key, value):
     # Supply decoded data directly so the JSON decoder's NaN policy is irrelevant.
     response = respond(post, {"response": raw})
     response.json = Mock(return_value={"response": raw, key: value})
-    assert_failure(ask("model", "prompt"), f"Invalid {key}", raw)
+    reply = ask("model", "prompt")
+    assert reply.valid and reply.parsed == json.loads(raw)
+    assert reply.error is None and f"Invalid {key}" in reply.metadata_error
+    assert getattr(reply, "total_duration_s" if key == "total_duration" else key) is None
 
 
 @pytest.mark.parametrize("key", ["eval_count", "prompt_eval_count"])
@@ -132,16 +135,34 @@ def test_invalid_metadata(post, key, value):
 def test_token_counts_must_be_integers(post, key, value):
     raw = '{"decision":"STRAIGHT"}'
     respond(post, {"response": raw, key: value})
-    assert_failure(ask("model", "prompt"), f"Invalid {key}", raw)
+    reply = ask("model", "prompt")
+    assert reply.valid and reply.parsed == json.loads(raw)
+    assert reply.error is None and f"Invalid {key}" in reply.metadata_error
+    assert getattr(reply, "total_duration_s" if key == "total_duration" else key) is None
 
 
 def test_unrepresentable_duration(post):
     raw = '{"decision":"LEFT"}'
     respond(post, {"response": raw, "total_duration": 10 ** 400})
-    assert_failure(ask("model", "prompt"), "Invalid total_duration", raw)
+    reply = ask("model", "prompt")
+    assert reply.valid and reply.error is None
+    assert reply.total_duration_s is None
+    assert "Invalid total_duration" in reply.metadata_error
 
 
 def test_unrelated_programming_errors_are_not_hidden(post):
     post.side_effect = RuntimeError("unexpected bug")
     with pytest.raises(RuntimeError, match="unexpected bug"):
         ask("model", "prompt")
+
+
+@pytest.mark.parametrize("decision", ["LEFT", "RIGHT", "STRAIGHT"])
+def test_metadata_errors_preserve_decision_and_valid_siblings(post, decision):
+    respond(post, {"response": json.dumps({"decision": decision}),
+                   "total_duration": "bad", "eval_count": 4, "prompt_eval_count": -1})
+    reply = ask("model", "prompt")
+    assert reply.valid and reply.parsed == {"decision": decision}
+    assert reply.error is None and reply.eval_count == 4
+    assert reply.total_duration_s is None and reply.prompt_eval_count is None
+    assert "Invalid total_duration" in reply.metadata_error
+    assert "Invalid prompt_eval_count" in reply.metadata_error

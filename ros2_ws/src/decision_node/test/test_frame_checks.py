@@ -202,9 +202,21 @@ def test_mismatches_warn_but_preserve_inference_waypoints_and_dispatch(
         assert math.isclose(position.x, -side, abs_tol=1e-12)
         assert math.isclose(position.y, 3.0, abs_tol=1e-12)
     assert goal.poses[0].header.frame_id == "map"
-    assert len(goal.poses) == 1
+    assert len(goal.poses) == 2
+    avoidance, endpoint = goal.poses
+    assert avoidance is not endpoint
+    assert endpoint.pose.position.x == node.goal_x
+    assert endpoint.pose.position.y == node.goal_y
+    for pose in goal.poses:
+        assert pose.header.frame_id == node.goal_frame
+        assert pose.header.stamp == "stamp"
+        q = pose.pose.orientation
+        assert math.isclose(q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w, 1.0)
+        assert math.isclose(q.z, math.sin(yaw / 2))
+        assert math.isclose(q.w, math.cos(yaw / 2))
     data = json.loads(node.pub.publish.call_args.args[0].data)
     assert data == {
+        "metadata_error": None,
         "t": 0.0, "phase": phase, "paused_ok": True, "model": "model",
         "prompt": module.ask.call_args.args[1], "raw": json.dumps({"decision": decision}),
         "decision": decision, "valid": True, "wall_s": 0.1,
@@ -293,3 +305,25 @@ def test_shutdown_during_logger_lookup_prevents_warning_and_worker(gate):
     logger.warn.assert_not_called()
     assert not pending and not node.busy
     module.ask.assert_not_called()
+
+
+def test_custom_goal_frame_controls_pose_and_diagnostics(frame_dispatch):
+    module, node, clock, pending = frame_dispatch
+    node.goal_frame = "corridor"
+    node._on_odom(odom(frame_id="corridor"))
+    node._on_people(crowd(frame_id="corridor"))
+    assert node._send("LEFT", clock.now)[0] == "submitted"
+    goal = node.nav.send_goal_async.call_args.args[0]
+    pose, endpoint = goal.poses
+    assert endpoint.header.frame_id == "corridor"
+    assert endpoint.header.stamp is pose.header.stamp
+    assert endpoint.pose.position.x == node.goal_x
+    assert endpoint.pose.position.y == node.goal_y
+    assert pose.header.frame_id == "corridor"
+    assert pose.pose.position.x == 3.0 and pose.pose.position.y == 0.8
+    node.get_logger.assert_not_called()
+    node._on_odom(odom(frame_id="map"))
+    node._send("RIGHT", clock.now)
+    warning = node.get_logger().warn.call_args.args[0]
+    assert "Nav2_goal='corridor'" in warning
+    assert "differs from Nav2 goal frame 'corridor'" in warning
