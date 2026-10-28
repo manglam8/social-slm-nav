@@ -39,8 +39,7 @@ ros2 run decision_node a0_node --ros-args --params-file configs/a0.yaml \
   -p "goal_y:=${A0_GOAL_Y:?set the confirmed map endpoint y}"
 ```
 
-The robot endpoint coordinates remain pending confirmation from Kumar's actual
-world. Kumar confirmed final yaw 0 (facing +X) in both S1 and S2. Record confirmed
+The robot endpoint coordinates remain pending confirmation from Tirth, who owns T1.5 corridor integration. The confirmed final heading is yaw 0 (facing +X) in both S1 and S2. Record confirmed
 map coordinates and their source in
 [DECISIONS.md](../../../DECISIONS.md). Pedestrian placements and corridor
 dimensions do not establish the robot endpoint. The avoidance waypoint retains
