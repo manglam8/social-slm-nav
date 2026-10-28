@@ -52,6 +52,8 @@ social-slm-nav/
    source install/setup.bash
    ```
 
+A0 setup and behavior: [decision_node documentation](ros2_ws/src/decision_node/README.md).
+
 ## How we work
 
 - **One branch per task**, named after its ID in the plan, for example `T2.3-features`. Always branch from an up-to-date `main`, never from another open branch.

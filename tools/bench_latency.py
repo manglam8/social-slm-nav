@@ -72,6 +72,7 @@ def main() -> None:
                 "total_duration_s": r.total_duration_s, "wall_s": round(r.wall_s, 4),
                 "valid": r.valid, "decision": (r.parsed or {}).get("decision") if r.valid else "",
                 "raw": r.raw, "error": r.error or "",
+                "metadata_error": r.metadata_error or "",
             })
             lat.append(r.wall_s)
             valid += r.valid

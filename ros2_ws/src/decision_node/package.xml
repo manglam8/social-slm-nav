@@ -7,9 +7,10 @@
   <maintainer email="todo@example.com">member_TODO</maintainer>
   <license>TODO</license>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
-  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
   <exec_depend>people_msgs</exec_depend>
   <exec_depend>run_harness</exec_depend>
