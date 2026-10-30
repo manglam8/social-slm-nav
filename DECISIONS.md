@@ -19,3 +19,8 @@ Log every design decision here **before** looking at results that depend on it: 
 | | T2.4 | Trajectory-intersection horizon and distance threshold: | | |
 | | T2.5 | ETH/UCY encounter filters and window length: | | |
 | 2026-10-27 | Process | Squash and merge only; PR title (task ID first) is the commit message; delete merged branches with git branch -D | One commit per task on main; review-fix commits stay in the PR | team |
+| 2026-10-30 | T1.6a | B1 planner: SmacPlanner2D, tolerance 0.5 (NavFn default kept), allow_unknown true | Plan specifies Smac; tolerance kept from the Nav2 default config until tuning | Huiling |
+| | T1.6a | B1 controller: MPPI from the Humble README example, batch_size 1000 (example uses 2000), 20 Hz, model_dt 0.05 | VM has no GPU and RTF is already ~0.65; model_dt = 1 / controller frequency per the README | Huiling |
+| | T1.6a | Starting max speed 0.8 m/s (MPPI vx_max and velocity_smoother); reverse -0.35 m/s; max turn rate 1.0 rad/s in both | S1 people walk at 0.4 m/s (T1.5 starting value). From x=1, the robot catches agent1 at x=9 with 0.8 m/s but only at x=21 (outside the corridor) with 0.5 m/s. All conditions should share this limit; open to change before tuning (Nov 11) | Huiling |
+| | T1.6a | Local costmap 5 x 5 m (default 3 x 3) | MPPI horizon 56 x 0.05 s = 2.8 s at 0.8 m/s reaches 2.24 m, so the costmap needs at least 4.5 m width | Huiling |
+| | T1.6a | Social layer in both costmaps with README defaults, including use_passing: True | Plan says to follow the plugin README. use_passing adds cost on one side of each person and biases B1's passing side, which H1 measures | Huiling |
