@@ -7,6 +7,7 @@ API reference: https://github.com/ollama/ollama/blob/main/docs/api.md
 from __future__ import annotations
 
 import json
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -54,6 +55,7 @@ class Reply:
     prompt_eval_count: Optional[int]   # prompt tokens reported by Ollama
     error: Optional[str] = None
     extra: dict = field(default_factory=dict)
+    metadata_error: Optional[str] = None
 
 
 def validate(parsed: Any, schema: dict) -> bool:
@@ -76,7 +78,7 @@ def validate(parsed: Any, schema: dict) -> bool:
 
 def ask(model: str, prompt: str, schema: dict = A0_SCHEMA, url: str = DEFAULT_URL,
         timeout_s: float = 30.0, options: Optional[dict] = None) -> Reply:
-    """Send one prompt and return a Reply. Never raises on model or HTTP errors."""
+    """Return a Reply, including diagnostics for HTTP or malformed-response failures."""
     body = {
         "model": model,
         "prompt": prompt,
@@ -85,29 +87,68 @@ def ask(model: str, prompt: str, schema: dict = A0_SCHEMA, url: str = DEFAULT_UR
         "options": {"temperature": 0, **(options or {})},
     }
     t0 = time.perf_counter()
+    raw = ""
+
+    def failed(error: str) -> Reply:
+        return Reply(model, prompt, raw, None, False,
+                     max(0.0, time.perf_counter() - t0),
+                     None, None, None, error=error)
+
     try:
         r = requests.post(f"{url}/api/generate", json=body, timeout=timeout_s)
-        wall = time.perf_counter() - t0
+        raw = r.text
         r.raise_for_status()
-        data = r.json()
-    except Exception as exc:  # noqa: BLE001 - we log every failure as an invalid reply
-        return Reply(model, prompt, "", None, False, time.perf_counter() - t0,
-                     None, None, None, error=str(exc))
+    except requests.exceptions.RequestException as exc:
+        return failed(f"HTTP request failed: {type(exc).__name__}: {exc}")
 
-    raw = data.get("response", "")
+    try:
+        data = r.json()
+    except ValueError as exc:  # Response.json() uses ValueError across Requests versions.
+        return failed(f"Malformed outer JSON: {exc}")
+
+    if not isinstance(data, dict):
+        return failed("Outer JSON must be an object")
+    generated = data.get("response")
+    if not isinstance(generated, str):
+        return failed("response must be a string")
+    raw = generated
+
     try:
         parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        parsed = None
-    td = data.get("total_duration")
+    except ValueError as exc:  # Also covers JSON integers exceeding decoder limits.
+        return failed(f"Malformed generated JSON: {exc}")
+    if not validate(parsed, schema):
+        return failed("Generated JSON does not match the decision schema")
+
+    metadata = {}
+    metadata_errors = []
+    for key in ("total_duration", "eval_count", "prompt_eval_count"):
+        if key not in data:
+            continue
+        value = data[key]
+        numeric = type(value) in (int, float) if key == "total_duration" else type(value) is int
+        if (not numeric or value < 0
+                or (isinstance(value, float) and not math.isfinite(value))):
+            metadata_errors.append(f"Invalid {key}: expected a finite nonnegative "
+                                   + ("number" if key == "total_duration" else "integer"))
+            continue
+        metadata[key] = value
+
+    td = metadata.get("total_duration")
+    try:
+        duration_s = td / 1e9 if td is not None else None
+    except OverflowError:
+        duration_s = None
+        metadata_errors.append("Invalid total_duration: too large to convert to seconds")
     return Reply(
         model=model,
         prompt=prompt,
         raw=raw,
         parsed=parsed,
-        valid=validate(parsed, schema),
-        wall_s=wall,
-        total_duration_s=td / 1e9 if td is not None else None,
-        eval_count=data.get("eval_count"),
-        prompt_eval_count=data.get("prompt_eval_count"),
+        valid=True,
+        wall_s=max(0.0, time.perf_counter() - t0),
+        total_duration_s=duration_s,
+        eval_count=metadata.get("eval_count"),
+        prompt_eval_count=metadata.get("prompt_eval_count"),
+        metadata_error="; ".join(metadata_errors) or None,
     )

@@ -24,7 +24,7 @@ hunav_loader:
       id: 1
       group_id: -1
       skin: 1
-      max_vel: 0.6
+      max_vel: 0.5
       radius: 0.35
       goal_radius: 1.2
       cyclic_goals: true
@@ -37,8 +37,8 @@ hunav_loader:
         type: Regular
         configuration: 0
         goal_force_factor: 6.0
-        obstacle_force_factor: 5.0
-        social_force_factor: 1.5
+        obstacle_force_factor: 8.0
+        social_force_factor: 3.0
         other_force_factor: 1.0
       goals:
         - 1
@@ -47,7 +47,7 @@ hunav_loader:
       id: 2
       group_id: -1
       skin: 3
-      max_vel: 0.6
+      max_vel: 0.5
       radius: 0.35
       goal_radius: 1.2
       cyclic_goals: true
@@ -60,8 +60,8 @@ hunav_loader:
         type: Regular
         configuration: 0
         goal_force_factor: 6.0
-        obstacle_force_factor: 5.0
-        social_force_factor: 1.5
+        obstacle_force_factor: 8.0
+        social_force_factor: 3.0
         other_force_factor: 1.0
       goals:
         - 2

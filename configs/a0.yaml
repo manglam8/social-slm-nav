@@ -9,6 +9,10 @@ a0_decision_node:
     phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
     world_name: "corridor"   # T1.5: /world/corridor/control
     people_topic: "/people"
-    odom_topic: "/odom"
+    goal_frame: "map"
+    # REQUIRED at launch: goal_x and goal_y (finite numeric coordinates).
+    # No endpoint defaults: map coordinates still require confirmation.
+    # Confirmed final heading: yaw 0 (+X) in both S1 and S2.
+    # See ros2_ws/src/decision_node/README.md for runtime parameter instructions.
     ollama_url: "http://localhost:11434"
     use_sim_time: true

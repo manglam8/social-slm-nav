@@ -52,10 +52,14 @@ social-slm-nav/
    source install/setup.bash
    ```
 
+A0 setup and behavior: [decision_node documentation](ros2_ws/src/decision_node/README.md).
+
 ## How we work
 
-- **One branch per task**, named after its ID in the plan, for example `T2.3-features`.
-- **Pull requests** use the template in `.github/pull_request_template.md`. The task's reviewer runs its checks and approves before merging.
+- **One branch per task**, named after its ID in the plan, for example `T2.3-features`. Always branch from an up-to-date `main`, never from another open branch.
+- **Branch protection** is on: `main` changes only through a reviewed pull request.
+- **Pull requests** use the template in `.github/pull_request_template.md`. The task's reviewer runs its checks, approves and merges with **Squash and merge** (the only method the repo allows), keeping the PR title, task ID first, as the commit message.
+- **After your PR is merged:** `git switch main && git pull --rebase && git branch -D <your-branch>`. Use `-D` because a squash merge leaves the branch's own commits off `main`, and run it only after GitHub shows the PR as Merged.
 - **Run folders** are `runs/<condition>/<scenario>/<phase>/<seed>/` and hold the config, ROS 2 bag, `decisions.csv`, `metrics.json` and video. They are git-ignored; share them through the department machines.
 - **Decisions** (thresholds, starting values, tool choices) go in `DECISIONS.md` before anyone looks at results that depend on them.
 - **Numbers in the report** come only from `analysis/` output, never typed by hand.
@@ -63,11 +67,9 @@ social-slm-nav/
 
 ## Team
 
-Replace the placeholders at the kickoff (T1.1).
-
-| Placeholder | Name | Workstream |
-| --- | --- | --- |
-| member_1 | | Simulation |
-| member_2 | | Decision layer |
-| member_3 | Huiling Tang | Baselines |
-| member_4 | | Evaluation and coordination |
+| Name | Workstream |
+| --- | --- |
+| Tirth Patel | Simulation |
+| Kevin Wang | Decision layer |
+| Huiling Tang | Baselines |
+| Kumar Manglam Pandey | Evaluation and coordination |
