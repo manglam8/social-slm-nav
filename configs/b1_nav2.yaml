@@ -259,7 +259,7 @@ local_costmap:
         people_topic: "/people"
         enabled: True
         cutoff: 10.0
-        amplitude: 255.0
+        amplitude: 254.0
         publish_occgrid: False
         use_passing: True
         use_vel_factor: True
@@ -311,7 +311,7 @@ global_costmap:
         people_topic: "/people"
         enabled: True
         cutoff: 10.0
-        amplitude: 255.0
+        amplitude: 254.0
         publish_occgrid: False
         use_passing: True
         use_vel_factor: True
