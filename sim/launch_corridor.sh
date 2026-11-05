@@ -3,14 +3,7 @@
 set -eo pipefail
 SCEN=$(echo "${1:-S1}" | tr 'A-Z' 'a-z')
 case "$SCEN" in s1|s2) ;; *) echo "usage: $0 S1|S2"; exit 1 ;; esac
-source /opt/ros/humble/setup.bash
-source ~/hunav_ws/install/setup.bash
-WR=$HOME/hunav_ws/install/hunav_gazebo_fortress_wrapper
-export GZ_SIM_RESOURCE_PATH=$WR/share/hunav_gazebo_fortress_wrapper/worlds:${GZ_SIM_RESOURCE_PATH:-}
-export IGN_GAZEBO_RESOURCE_PATH=$WR/share/hunav_gazebo_fortress_wrapper/worlds:${IGN_GAZEBO_RESOURCE_PATH:-}
-export GAZEBO_RESOURCE_PATH=${GAZEBO_RESOURCE_PATH:-}
-export IGN_GAZEBO_SYSTEM_PLUGIN_PATH=$WR/lib:${IGN_GAZEBO_SYSTEM_PLUGIN_PATH:-}
-export GZ_SIM_SYSTEM_PLUGIN_PATH=$WR/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
+source "$(dirname "$0")/hunav_env.sh"
 
 # Gazebo clock bridge (needed with use_sim_time)
 ros2 run ros_gz_bridge parameter_bridge \
