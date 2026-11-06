@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# T1.5: one command per scenario.   bash sim/launch_corridor.sh S1   |   bash sim/launch_corridor.sh S2
+set -eo pipefail
+SCEN=$(echo "${1:-S1}" | tr 'A-Z' 'a-z')
+case "$SCEN" in s1|s2) ;; *) echo "usage: $0 S1|S2"; exit 1 ;; esac
+source "$(dirname "$0")/hunav_env.sh"
+
+# Gazebo clock bridge (needed with use_sim_time)
+ros2 run ros_gz_bridge parameter_bridge \
+  /clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock &
+BRIDGE=$!
+trap 'kill $BRIDGE 2>/dev/null || true' EXIT
+
+ros2 launch hunav_gazebo_fortress_wrapper simulation_fortress.launch.py \
+  environment_name:=corridor configuration_file:=corridor_${SCEN}.yaml \
+  robot_name:=robot ignore_models:="ground_plane overhead_camera overhead corridor_walls sun sunVisual"
