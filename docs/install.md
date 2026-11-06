@@ -73,12 +73,40 @@ Checks:
 
 ## 4. Nav2 social costmap plugin (T1.6)
 
-https://github.com/robotics-upo/nav2_social_costmap_plugin (Humble). It subscribes to `people_msgs/People` on `/people` by default.
+https://github.com/robotics-upo/nav2_social_costmap_plugin (branch humble). It subscribes to `people_msgs/People` on `/people`.
+
+Build it in its own workspace, `~/deps_ws`, overlaid on `~/hunav_ws`: the plugin needs `people_msgs`, which comes from `~/hunav_ws` (section 3), so `rosdep` must skip it.
 
 ```bash
-cd ros2_ws/src
+mkdir -p ~/deps_ws/src && cd ~/deps_ws/src
 git clone -b humble https://github.com/robotics-upo/nav2_social_costmap_plugin.git
+cd ~/deps_ws
+source /opt/ros/humble/setup.bash && source ~/hunav_ws/install/setup.bash
+rosdep install --from-paths src --ignore-src -r -y --skip-keys people_msgs
+colcon build --symlink-install
 ```
+
+In every new terminal, `source ~/social-slm-nav/scripts/b1_env.sh` loads the whole chain (`/opt/ros/humble`, then `~/hunav_ws`, then `~/deps_ws`). Don't source it in a terminal you use to rebuild `~/hunav_ws`.
+
+B1 config: `configs/b1_nav2.yaml` adds `social_layer` to both costmaps (starting values in `DECISIONS.md`, T1.6a rows).
+
+Checks (Nov 4, VM 4421, T1.5 corridor S2):
+
+- [x] Nav2 starts with all plugins created and no `[ERROR]`/`[FATAL]`:
+  `ros2 launch nav2_bringup navigation_launch.py params_file:=$HOME/social-slm-nav/configs/b1_nav2.yaml use_sim_time:=true`
+- [x] `ros2 topic info /people -v` lists `/local_costmap/local_costmap` and `/global_costmap/global_costmap` as subscribers. HuNavSim publishes RELIABLE and the layer subscribes BEST_EFFORT, which is compatible.
+- [x] RViz shows cost around each pedestrian in the local costmap:
+  `rviz2 -d /opt/ros/humble/share/nav2_bringup/rviz/nav2_default_view.rviz --ros-args -p use_sim_time:=true`.
+  The placeholder robot publishes no TF, so the check used static TFs:
+  `ros2 run tf2_ros static_transform_publisher --frame-id map --child-frame-id odom` and
+  `ros2 run tf2_ros static_transform_publisher --x 1 --frame-id odom --child-frame-id base_link`
+- [x] `ros2 param get /local_costmap/local_costmap social_layer.amplitude` returns 254.0.
+
+Notes:
+
+- The global costmap warns that no map was received. That's expected without a map server. In the default RViz config it's listed under Planner, not Controller.
+- `SocialLayer::updateCosts. No people` means the layer hasn't received a `/people` message. Check that the simulation is publishing: `ros2 topic echo /people --once`.
+- `/people` stamps are wall time, not sim time (see issue #9). With static TFs this doesn't matter; it may in T1.6b.
 
 ## 5. Ollama (T1.8)
 
