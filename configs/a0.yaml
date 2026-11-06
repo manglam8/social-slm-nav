@@ -7,7 +7,7 @@ a0_decision_node:
     lookahead_m: 3.0         # starting value
     offset_m: 0.8            # starting value
     phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
-    world_name: "TODO_world_name"   # check with: ign service -l | grep control
+    world_name: "corridor"   # T1.5: /world/corridor/control
     people_topic: "/people"
     goal_frame: "map"
     # REQUIRED at launch: goal_x and goal_y (finite numeric coordinates).
