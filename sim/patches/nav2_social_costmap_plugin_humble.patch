@@ -1,0 +1,12 @@
+diff --git a/src/social_layer.cpp b/src/social_layer.cpp
+index 3d86524..fb1f29f 100755
+--- a/src/social_layer.cpp
++++ b/src/social_layer.cpp
+@@ -232,6 +232,7 @@ namespace nav2_social_costmap_plugin
+ 
+     // auto nod = node_.lock();
+     // RCLCPP_INFO(logger_, "SocialLayer::updateCosts. min_i: %i, max_i: %i, min_j: %i, max_j: %i", min_i, max_i, min_j, max_j);
++    current_ = true;  // patched (T1.6b): mark current before the early returns, or Nav2 waits forever with no people
+     if (!enabled_)
+     {
+       RCLCPP_INFO(logger_, "SocialLayer::updateCosts. Disabled");
