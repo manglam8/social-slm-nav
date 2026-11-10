@@ -71,42 +71,52 @@ Checks:
 - [ ] `ros2 topic list` shows the people topics. Write here which topic carries positions and velocities: `TODO`
 - [ ] `hunav_evaluator` writes one results file
 
-## 4. Nav2 social costmap plugin (T1.6)
+## 4. Nav2 social costmap plugin and the B1 robot (T1.6)
 
 https://github.com/robotics-upo/nav2_social_costmap_plugin (branch humble). It subscribes to `people_msgs/People` on `/people`.
 
-Build it in its own workspace, `~/deps_ws`, overlaid on `~/hunav_ws`: the plugin needs `people_msgs`, which comes from `~/hunav_ws` (section 3), so `rosdep` must skip it.
+Build it in its own workspace, `~/deps_ws`, overlaid on `~/hunav_ws`: the plugin needs `people_msgs`, which comes from `~/hunav_ws` (section 3), so `rosdep` must skip it. Apply our patch before building: without it, Nav2 never plans while `/people` is empty (see `DECISIONS.md`, T1.6b).
 
 ```bash
 mkdir -p ~/deps_ws/src && cd ~/deps_ws/src
 git clone -b humble https://github.com/robotics-upo/nav2_social_costmap_plugin.git
+git -C nav2_social_costmap_plugin apply ~/social-slm-nav/sim/patches/nav2_social_costmap_plugin_humble.patch
 cd ~/deps_ws
 source /opt/ros/humble/setup.bash && source ~/hunav_ws/install/setup.bash
 rosdep install --from-paths src --ignore-src -r -y --skip-keys people_msgs
 colcon build --symlink-install
 ```
 
+Built the plugin before Nov 10? Stop Nav2, apply the patch, then `colcon build --symlink-install --packages-select nav2_social_costmap_plugin`.
+
 In every new terminal, `source ~/social-slm-nav/scripts/b1_env.sh` loads the whole chain (`/opt/ros/humble`, then `~/hunav_ws`, then `~/deps_ws`). Don't source it in a terminal you use to rebuild `~/hunav_ws`.
 
-B1 config: `configs/b1_nav2.yaml` adds `social_layer` to both costmaps (starting values in `DECISIONS.md`, T1.6a rows).
+### Run B1
 
-Checks (Nov 4, VM 4421, T1.5 corridor S2):
+The robot is the model `robot` in `sim/worlds/corridor.sdf`: DiffDrive moves it from `/cmd_vel`, and OdometryPublisher reports its true pose. There is no laser; both costmaps read the walls from `sim/maps/corridor.yaml` (regenerate it with `python3 sim/maps/make_corridor_map.py`).
 
-- [x] Nav2 starts with all plugins created and no `[ERROR]`/`[FATAL]`:
-  `ros2 launch nav2_bringup navigation_launch.py params_file:=$HOME/social-slm-nav/configs/b1_nav2.yaml use_sim_time:=true`
-- [x] `ros2 topic info /people -v` lists `/local_costmap/local_costmap` and `/global_costmap/global_costmap` as subscribers. HuNavSim publishes RELIABLE and the layer subscribes BEST_EFFORT, which is compatible.
-- [x] RViz shows cost around each pedestrian in the local costmap:
-  `rviz2 -d /opt/ros/humble/share/nav2_bringup/rviz/nav2_default_view.rviz --ros-args -p use_sim_time:=true`.
-  The placeholder robot publishes no TF, so the check used static TFs:
-  `ros2 run tf2_ros static_transform_publisher --frame-id map --child-frame-id odom` and
-  `ros2 run tf2_ros static_transform_publisher --x 1 --frame-id odom --child-frame-id base_link`
+```bash
+bash sim/launch_corridor.sh S1   # terminal 1 (or S2); empty corridor: bash sim/launch_empty.sh
+bash scripts/b1_bringup.sh       # terminal 2: bridge, map server, Nav2 with configs/b1_nav2.yaml
+rviz2 -d /opt/ros/humble/share/nav2_bringup/rviz/nav2_default_view.rviz --ros-args -p use_sim_time:=true
+ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 18.0, y: 0.0}, orientation: {w: 1.0}}}}"
+```
+
+map -> odom comes from the HuNavSim launch file (or from `launch_empty.sh`), and odom -> base_link comes from the robot, so no static transforms are needed by hand.
+
+Checks (Nov 10, VM 4421):
+
+- [x] Empty corridor, goals at x 2 and x 18 in turn: 5 out of 5 succeeded.
+- [x] RViz shows cost around each pedestrian in S1 and S2 while the robot drives; in S2 Nav2 steers around the oncoming pedestrians.
+- [x] No TF extrapolation warnings over a full S1 run, so no `/people` relay is needed.
 - [x] `ros2 param get /local_costmap/local_costmap social_layer.amplitude` returns 254.0.
 
 Notes:
 
-- The global costmap warns that no map was received. That's expected without a map server. In the default RViz config it's listed under Planner, not Controller.
-- `SocialLayer::updateCosts. No people` means the layer hasn't received a `/people` message. Check that the simulation is publishing: `ros2 topic echo /people --once`.
-- `/people` stamps are wall time, not sim time (see issue #9). With static TFs this doesn't matter; it may in T1.6b.
+- In the empty corridor the layer logs `SocialLayer::updateCosts. No people` on every update. That's expected.
+- Restart RViz after restarting the simulation: `/clock` starts again from 0, and RViz may stop showing goals or costmaps.
+- `launch_corridor.sh` can leave its `/clock` bridge running after Ctrl+C; check with `pgrep -af parameter_bridge` before the next run. `b1_bringup.sh` and `launch_empty.sh` clean up after themselves.
+- `/people` stamps are wall time, not sim time (issue #9). B1 is not affected (see the checks above).
 
 ## 5. Ollama (T1.8)
 
