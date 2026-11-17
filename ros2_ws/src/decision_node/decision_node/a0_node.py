@@ -9,6 +9,7 @@ Starting point only. Assumptions to verify in Week 1 and log in DECISIONS.md:
 """
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import math
 import threading
@@ -27,7 +28,9 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 
 from decision_node.ollama_client import A0_SCHEMA, ask
-from decision_node.prompts import Person, a0_prompt, nearest
+from decision_node.prompts import Person, a0_prompt, a1_prompt, nearest
+from decision_node.features import RobotState, PedestrianState, assemble_a1_features
+from decision_node.a1_runtime import A1Runtime, A1Unavailable, velocity_in_map
 from decision_node.waypoints import decision_to_waypoint
 from run_harness.world_control import PausedWorld
 
@@ -62,6 +65,33 @@ class A0Node(Node):
         # Dynamic declarations allow NOT_SET and both integer/double overrides.
         # Coordinates are required at startup; zero is a valid explicit value.
         try:
+            self.prompt_stage = p("prompt_stage", "A0",
+                                  ParameterDescriptor(read_only=True)).value
+            if self.prompt_stage not in ("A0", "A1"):
+                raise ValueError("prompt_stage must be A0 or A1")
+            if self.prompt_stage == "A1":
+                def a1_parameter(name, default):
+                    return p(name, default, ParameterDescriptor(read_only=True)).value
+
+                # Publisher verification is explicit and never inferred from stamps.
+                self._a1 = A1Runtime(
+                    contract=a1_parameter("a1_input_contract", "unverified"),
+                    max_age_s=a1_parameter("a1_max_observation_age_s", 0.5),
+                    history_size=a1_parameter("a1_history_size", 100))
+                self.a1_odom_topic = a1_parameter("a1_odom_topic", "")
+                self.a1_horizon_s = a1_parameter("a1_prediction_horizon_s", 10.0)
+                if not isinstance(self.a1_odom_topic, str) or not self.a1_odom_topic.strip():
+                    raise ValueError("a1_odom_topic requires an explicit odometry topic")
+                if (type(self.a1_horizon_s) not in (int, float)
+                        or not math.isfinite(self.a1_horizon_s) or self.a1_horizon_s < 0):
+                    raise ValueError("a1_prediction_horizon_s must be finite and nonnegative")
+                if (type(self.radius_m) not in (int, float)
+                        or not math.isfinite(self.radius_m) or self.radius_m < 0):
+                    raise ValueError("A1 radius_m must be finite and nonnegative")
+                if self.phase != 2:
+                    raise ValueError("A1 requires phase=2; paused HuNavSim is unsupported")
+                if self.get_parameter("use_sim_time").value is not True:
+                    raise ValueError("A1 requires use_sim_time=true")
             if self.goal_frame != "map":
                 raise ValueError("goal_frame must equal map")
             for name in ("goal_x", "goal_y"):
@@ -85,11 +115,44 @@ class A0Node(Node):
         self._worker = None
         self.busy = False
         self._goal_attempted = False
+        if self.prompt_stage == "A1":
+            # main() cannot clean up a constructor that never returned a node.
+            with ExitStack() as cleanup:
+                cleanup.callback(self.destroy_node)
+                try:
+                    self._create_ros_entities(people_topic, cleanup)
+                except BaseException:
+                    self._stopping.set()
+                    raise
+                cleanup.pop_all()
+        else:
+            self._create_ros_entities(people_topic)
+
+    def _create_ros_entities(self, people_topic, cleanup=None):
+        """Keep A0 entity creation unchanged; unwind partial A1 startup on failure."""
         self.tf_buffer = Buffer(node=self)
+        if cleanup is not None:
+            # Buffer owns a separate ROS clock-jump registration in Humble.
+            cleanup.callback(self.tf_buffer.jump_handle.unregister)
         self.tf_listener = TransformListener(self.tf_buffer, self)
+        if cleanup is not None:
+            cleanup.callback(self.tf_listener.unregister)
+        if self.prompt_stage == "A1":
+            from nav_msgs.msg import Odometry
+            from rclpy.clock import JumpThreshold
+            from rclpy.duration import Duration
+            self._a1_jump_handle = self.get_clock().create_jump_callback(
+                JumpThreshold(min_forward=None, min_backward=Duration(nanoseconds=-1),
+                              on_clock_change=True),
+                post_callback=self._on_a1_clock_jump)
+            if cleanup is not None:
+                cleanup.callback(self._a1_jump_handle.unregister)
+            self.create_subscription(Odometry, self.a1_odom_topic, self._on_a1_odometry, 10)
         self.create_subscription(People, people_topic, self._on_people, 10)
         self.pub = self.create_publisher(String, "slm_decision", 10)
         self.nav = ActionClient(self, NavigateThroughPoses, "navigate_through_poses")
+        if cleanup is not None:
+            cleanup.callback(self.nav.destroy)
         self.create_timer(self.interval_s, self._tick)
 
     def _map_pose(self):
@@ -112,6 +175,9 @@ class A0Node(Node):
             return None
 
     def _on_people(self, msg: People):
+        if getattr(self, "prompt_stage", "A0") == "A1":
+            self._accept_a1("accept_people", msg)
+            return
         people = tuple((i, pp.position.x, pp.position.y, pp.velocity.x, pp.velocity.y)
                        for i, pp in enumerate(msg.people))
         frame = getattr(getattr(msg, "header", None), "frame_id", None)
@@ -130,6 +196,9 @@ class A0Node(Node):
         return out
 
     def _tick(self):
+        if getattr(self, "prompt_stage", "A0") == "A1":
+            self._tick_a1()
+            return
         if self._stopping.is_set():
             return
         with self._state_lock:
@@ -183,6 +252,109 @@ class A0Node(Node):
                 with self._state_lock:
                     self.busy = False
 
+    def _a1_warn(self, exc):
+        if not self._stopping.is_set():
+            self.get_logger().warn(f"Skipping A1 operation: {exc}", throttle_duration_sec=5.0)
+
+    def _on_a1_clock_jump(self, jump):
+        with self._state_lock:
+            self._a1.reset()
+
+    def _on_a1_odometry(self, msg):
+        self._accept_a1("accept_odometry", msg)
+
+    def _a1_now(self):
+        """Called with the state lock held; clock-domain changes revoke inputs."""
+        if self.get_parameter("use_sim_time").value is not True:
+            self._a1.reset()
+            raise A1Unavailable("A1 requires use_sim_time=true")
+        return self.get_clock().now().nanoseconds
+
+    def _accept_a1(self, method, msg):
+        if self._stopping.is_set():
+            return
+        try:
+            with self._state_lock:
+                getattr(self._a1, method)(msg, self._a1_now())
+        except A1Unavailable as exc:
+            self._a1_warn(exc)
+
+    def _check_a1_scene(self, scene):
+        self._check_stopping()
+        with self._state_lock:
+            self._a1.check_scene(scene, self._a1_now())
+
+    def _a1_selection(self):
+        self._check_stopping()
+        with self._state_lock:
+            scene = self._a1.scene(self._a1_now())
+        # Never substitute latest TF: Time zero is excluded by stamp validation.
+        stamp = rclpy.time.Time(nanoseconds=scene.stamp_ns,
+                                clock_type=self.get_clock().clock_type)
+        try:
+            tf = self.tf_buffer.lookup_transform("map", "base_link", stamp)
+            if tf.header.frame_id != "map" or tf.child_frame_id != "base_link":
+                raise ValueError("unexpected observation TF frame IDs")
+            t = tf.transform.translation
+            if not all(math.isfinite(v) for v in (t.x, t.y, t.z)):
+                raise ValueError("nonfinite observation TF translation")
+            if tf.transform.rotation.x != 0 or tf.transform.rotation.y != 0:
+                raise ValueError("A1 requires planar TF rotation")
+            pose = t.x, t.y, _yaw(tf.transform.rotation)
+            robot_people = self._robot_frame(pose, scene.people)
+            if any(not all(math.isfinite(v) for v in (p.x, p.y, p.vx, p.vy))
+                   or not math.isfinite(math.hypot(p.x, p.y)) for p in robot_people):
+                raise ValueError("unrepresentable robot-relative pedestrian state")
+            target = nearest(robot_people, self.radius_m)
+            self._check_a1_scene(scene)
+            return scene, pose, target
+        except (TransformException, ValueError, TypeError, AttributeError, OverflowError) as exc:
+            raise A1Unavailable(f"observation-time TF/selection unavailable: {exc}") from exc
+
+    def _tick_a1(self):
+        if self._stopping.is_set():
+            return
+        with self._state_lock:
+            if (self._stopping.is_set() or self.busy
+                    or (self._worker is not None and self._worker.is_alive())):
+                return
+            self.busy = True
+        handed_off = False
+        try:
+            scene, pose, target = self._a1_selection()
+            if target is None:
+                with self._state_lock:
+                    if self._goal_attempted:
+                        return
+                action, args = self._fallback, (scene,)
+            else:
+                vx, vy = velocity_in_map(*scene.velocity_base, pose[2])
+                robot = RobotState(pose[0], pose[1], vx, vy, pose[2])
+                # pid is the stable index within this immutable snapshot only.
+                _, px, py, pvx, pvy = scene.people[target.pid]
+                features = assemble_a1_features(robot, PedestrianState(px, py, pvx, pvy),
+                                               prediction_horizon_s=self.a1_horizon_s)
+                action, args = self._decide, (a1_prompt(features=features, flow_side=None), scene)
+            self._check_a1_scene(scene)
+            with self._state_lock:
+                if self._stopping.is_set():
+                    return
+                self._worker = threading.Thread(target=action, args=args, daemon=True)
+                try:
+                    self._worker.start()
+                except RuntimeError:
+                    self._worker = None
+                    raise
+                handed_off = True
+        except (A1Unavailable, ValueError, OverflowError) as exc:
+            self._a1_warn(exc)
+        except _InferenceStopped:
+            pass
+        finally:
+            if not handed_off:
+                with self._state_lock:
+                    self.busy = False
+
     def prepare_shutdown(self) -> bool:
         """Stop new work; allow destruction only after the tracked worker exits.
 
@@ -204,12 +376,16 @@ class A0Node(Node):
         if self._stopping.is_set():
             raise _InferenceStopped()
 
-    def _decide(self, prompt: str):
+    def _decide(self, prompt: str, scene=None):
         try:
             self._check_stopping()
             with PausedWorld(self.world, enabled=(self.phase == 1)) as pw:
                 self._check_stopping()
+                if scene is not None:
+                    self._check_a1_scene(scene)
                 reply = ask(self.model, prompt, A0_SCHEMA, url=self.ollama_url)
+                if scene is not None:
+                    self._check_a1_scene(scene)
                 self._check_stopping()
             decision = reply.parsed["decision"] if reply.valid else None
             self._check_stopping()
@@ -224,32 +400,38 @@ class A0Node(Node):
             status = "invalid_reply"
             if decision is not None:
                 self._check_stopping()
-                status = self._send(decision)
+                status = self._send(decision) if scene is None else self._send(decision, scene)
             telemetry["dispatch_status"] = status
             message = String(data=json.dumps(telemetry))
             self._check_stopping()
             self.pub.publish(message)
+        except A1Unavailable as exc:
+            self._a1_warn(exc)
         except _InferenceStopped:
             pass
         finally:
             with self._state_lock:
                 self.busy = False
 
-    def _fallback(self):
+    def _fallback(self, scene=None):
         """Endpoint navigation is not inference and has no /slm_decision message."""
         try:
-            status = self._send(None)
+            status = self._send(None) if scene is None else self._send(None, scene)
             self._check_stopping()
             self.get_logger().info(f"Endpoint-only fallback dispatch: {status}")
+        except A1Unavailable as exc:
+            self._a1_warn(exc)
         except _InferenceStopped:
             pass
         finally:
             with self._state_lock:
                 self.busy = False
 
-    def _send(self, decision: str | None) -> str:
+    def _send(self, decision: str | None, scene=None) -> str:
         """Report local invocation only; no goal acceptance/completion is implied."""
         self._check_stopping()
+        if scene is not None:
+            self._check_a1_scene(scene)
         pose = self._map_pose()
         if pose is None:
             return "missing_pose"
@@ -288,6 +470,8 @@ class A0Node(Node):
             self.get_logger().warn(f"Nav2 server wait failed: {exc}")
             return "submission_error"
         self._check_stopping()
+        if scene is not None:
+            self._check_a1_scene(scene)
         if not available:
             self.get_logger().warn("navigate_through_poses action server not available")
             return "server_unavailable"
@@ -297,16 +481,25 @@ class A0Node(Node):
             pose = self._map_pose()
             if pose is None:
                 return "missing_pose"
-            with self._state_lock:
-                people, frame = self.people, self._people_frame
-            if people is None or frame != "map":
-                return "invalid_people"
-            if nearest(self._robot_frame(pose, people), self.radius_m) is not None:
-                return "target_available"
+            if scene is not None:
+                fresh_scene, _, target = self._a1_selection()
+                self._check_a1_scene(fresh_scene)
+                if target is not None:
+                    return "target_available"
+                scene = fresh_scene
+            else:
+                with self._state_lock:
+                    people, frame = self.people, self._people_frame
+                if people is None or frame != "map":
+                    return "invalid_people"
+                if nearest(self._robot_frame(pose, people), self.radius_m) is not None:
+                    return "target_available"
         with self._state_lock:
             self._check_stopping()
             if decision is None and self._goal_attempted:
                 return "already_attempted"
+            if scene is not None:
+                self._a1.check_scene(scene, self._a1_now())
             # Consume initial fallback eligibility at invocation, not server readiness.
             # All production calls own busy/the tracked worker through this call.
             self._goal_attempted = True

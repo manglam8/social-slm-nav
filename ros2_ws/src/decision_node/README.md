@@ -105,3 +105,112 @@ ranges.
 unfinished integration steps. A genuine `/slm_decision` capture requires real
 `qwen2.5:0.5b` inference through Ollama during an eligible pedestrian encounter;
 fallback-only motion supplies no such evidence.
+
+## A1 runtime framework (opt-in; not live-simulation validated)
+
+`prompt_stage` is a read-only startup parameter: `A0` (default) or `A1`.
+The node name remains `a0_decision_node`, and the executable remains `a0_node`.
+`configs/a0.yaml`, A0 prompt/schema, selection and navigation behavior are
+unchanged. A0 creates no odometry subscription or A1 clock-jump handler.
+
+A1 adds a `nav_msgs/msg/Odometry` subscription only when selected. These startup
+settings use read-only ROS parameter descriptors; update requests are rejected.
+Restart the node to change the A1 configuration:
+
+| Parameter | Default | Contract |
+| --- | --- | --- |
+| `a1_odom_topic` | empty | Must explicitly identify the measured-velocity publisher. |
+| `a1_input_contract` | `unverified` | Blocks every A1 scene until publisher contracts are independently verified; only other accepted value is `verified_sim_time`. |
+| `a1_max_observation_age_s` | `0.5` | Finite, positive, at least 1 ns and at most 60 s. This framework default is not calibrated for the live simulator. |
+| `a1_history_size` | `100` | Integer 1–10000; bounds retained odometry records. |
+| `a1_prediction_horizon_s` | `10.0` | Finite, nonnegative constant-velocity prediction horizon. |
+
+A1 requires `use_sim_time=true` and `phase=2`. Phase 1 is rejected for A1 because
+pausing/resuming HuNavSim is documented to disrupt motion; A0 phase behavior is
+preserved. A1 additionally stops using inputs if simulation time is disabled
+later. A sample invocation that **keeps the unverified gate closed** is:
+
+```bash
+ros2 run decision_node a0_node --ros-args --params-file configs/a0.yaml \
+  -p "goal_x:=${A0_GOAL_X:?set the confirmed map endpoint x}" \
+  -p "goal_y:=${A0_GOAL_Y:?set the confirmed map endpoint y}" \
+  -p prompt_stage:=A1 -p phase:=2 \
+  -p "a1_odom_topic:=${A1_ODOM_TOPIC:?set the confirmed odometry topic}"
+```
+
+`a1_input_contract=verified_sim_time` is an operator assertion about verified
+publishers, not something the node can establish from timestamps or frame labels.
+Do not set it for the currently documented HuNavSim `/people` input. Before
+setting it, establish all of the following:
+
+- People stamps represent observation time in the same ROS simulation clock as
+  odometry, TF and the node, and both velocities are measured per simulation
+  second. Receipt time, changing real-time factor and a guessed clock offset
+  cannot establish this contract.
+- People positions and absolute velocities are in `map`, with metres and m/s.
+  Odometry parent is exactly `odom`, child/twist frame and twist origin exactly
+  `base_link`; twist must represent measured planar robot motion, not a command
+  or an unpopulated default. A measured zero is valid; no missing value is filled.
+- `map` and `odom` represent fixed reference axes/origins related by a stable
+  rigid transform over the observation/prediction interval. Localization jumps
+  or a moving reference require upstream invalidation or a richer model. Merely
+  rotating an odometry velocity cannot account for reference-frame motion.
+- The robot is planar and historical `map <- base_link` TF exists at observation
+  time. Odometry has zero linear z and angular x/y; observation TF has zero
+  quaternion x/y. Angular z is allowed; prediction still assumes constant linear
+  velocities, not a turning trajectory.
+
+Matching is deliberately exact to the nanosecond. There is no nearest-sample
+substitution, interpolation, extrapolation, restamping or clock conversion. Each
+people stamp needs a matching odometry record; independent publisher schedules
+may therefore produce no valid scene. Only the latest pedestrian observation is
+retained: delayed odometry for a replaced pedestrian stamp cannot recover that
+older pair. Publisher alignment and arrival ordering must be verified before live
+use. Adding approximate matching later requires
+an explicit, tested error/tolerance policy. Odometry pose is not used as map pose.
+Robot twist is rotated from base_link into map axes using historical TF yaw;
+`assemble_a1_features()` then subtracts robot velocity. A0's nearest-ahead/radius
+rule and input-order tie behavior select the target; its snapshot index maps back
+to the original map record. There is no identity tracking or group-flow estimate.
+
+The runtime rejects zero/malformed stamps, future/stale observations, wrong
+frames, absent/nonfinite fields, nonplanar data and out-of-order observations.
+Malformed data invalidates outstanding scenes rather than masquerading as an
+empty crowd. Odometry history is bounded by age and count. Duplicate stamps
+replace deterministically, without extending elapsed-time expiry; corrected
+values invalidate already assembled scenes.
+
+Backward simulation-clock jumps and clock-source changes clear both streams and
+invalidate pending scenes, including if time catches up before inference returns.
+Polling also detects backward time. The node registers a ROS clock-jump callback
+for jumps between polls. Stale latched samples are additionally bounded by
+elapsed monotonic wall time, so a stalled simulation clock does not keep a scene
+valid forever. The remaining simulation-age budget at receipt caps the wall-time
+deadline; duplicate stamps cannot renew it. Freshness is inclusive at the age limit and checked during scene
+assembly, before/after inference, before navigation, after action-server waiting,
+and immediately before consuming goal-attempt eligibility. No automatic A0
+fallback is performed. Rejected/expired scenes log throttled warnings and release
+`busy`; expired replies are discarded without decision telemetry or navigation.
+Unexpected exceptions still release `busy` and propagate as in A0.
+
+A valid scene calls `a1_prompt(features=features, flow_side=None)` and the existing
+Ollama `A0_SCHEMA` (`LEFT`, `RIGHT`, `STRAIGHT`). Navigation retains its latest
+map-pose lookup for waypoint dispatch; this is separate from the mandatory
+observation-time lookup used for features. Valid empty/out-of-range scenes retain
+the once-only endpoint fallback, with fresh A1 scene/target revalidation after
+waiting for Nav2. Invalid scenes cannot enable endpoint fallback. Skipping A1
+inference does not cancel a previously submitted navigation route.
+
+Live readiness remains blocked by the documented wall-time people stamps and
+motion integration (`docs/install.md`, `sim/README.md`, issue #9), confirmation of
+a real measured odometry publisher and its frame/origin/units, timestamp-matching
+availability, appropriate age limits, and historical TF. No upstream publisher
+fix, simulator validation, timestamp relay, or approximate synchronization is
+supplied here. These limitations are not repaired by the runtime framework.
+
+Validation uses isolated ROS/message/action stubs and synthetic timestamps:
+
+```bash
+PYTHONPATH=ros2_ws/src/decision_node python3 -m pytest -q \
+  ros2_ws/src/decision_node/test human_ref/tests
+```
