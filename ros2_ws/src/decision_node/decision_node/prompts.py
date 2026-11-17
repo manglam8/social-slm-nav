@@ -10,7 +10,13 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from decision_node.a2_history import HistoryInputError, PedestrianObservation, absolute_speed_trend
 from decision_node.features import A1Features
+
+
+_A1_SPEED_PLACEHOLDER = "Speed trend: unavailable."
+_A2_HISTORY_UNAVAILABLE = "Absolute pedestrian speed history: unavailable."
+_DECISION_INSTRUCTION = " You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT."
 
 
 @dataclass
@@ -101,7 +107,7 @@ def format_a1_features(features: A1Features, flow_side: Optional[str] = None) ->
         "negative means closing). "
         f"Assuming constant velocities over the next {horizon} s, predicted closest "
         f"separation is {closest} m in {time} s. "
-        f"Speed trend: unavailable. Group flow: {flow}."
+        f"{_A1_SPEED_PLACEHOLDER} Group flow: {flow}."
     )
 
 
@@ -132,11 +138,83 @@ def a1_prompt(p: Optional[Person] = None, closest_approach_m: Optional[float] = 
     return line + extra + " You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT."
 
 
-def a2_prompt(a1_text: str, history_story: str, previous: Optional[str]) -> str:
-    """A2: A1 plus recent motion history and the previous decision (T3.1)."""
+def format_a2_history(
+    observations: tuple[PedestrianObservation, ...] | None,
+    *,
+    scene_stamp_ns: int | None,
+    min_span_ns: int,
+    tolerance_mps: float = 0.1,
+) -> str:
+    """Render a fresh store snapshot for the selected scene, or report unavailable.
+
+    The caller obtains the snapshot from the history store after expiry checks.
+    A detached tuple carries no wall deadline or publisher/run provenance.
+    Elapsed simulation seconds retain nanosecond precision. Absolute map-frame
+    speeds use one decimal in m/s, and classification uses unrounded speeds.
+    """
+    if observations is None or type(scene_stamp_ns) is not int or scene_stamp_ns <= 0:
+        return _A2_HISTORY_UNAVAILABLE
+    try:
+        trend = absolute_speed_trend(observations, min_span_ns=min_span_ns,
+                                     tolerance_mps=tolerance_mps)
+        if trend is None or observations[-1].stamp_ns != scene_stamp_ns:
+            return _A2_HISTORY_UNAVAILABLE
+        if any(type(value) not in (int, float) or not math.isfinite(value)
+               for person in observations for value in (person.x, person.y)):
+            return _A2_HISTORY_UNAVAILABLE
+    except (HistoryInputError, OverflowError):
+        return _A2_HISTORY_UNAVAILABLE
+
+    first, last = observations[0], observations[-1]
+    seconds, nanos = divmod(last.stamp_ns - first.stamp_ns, 1_000_000_000)
+    fraction = f"{nanos:09d}".rstrip("0") or "0"
+    start_speed = math.hypot(first.vx, first.vy)
+    end_speed = math.hypot(last.vx, last.vy)
+    change = {
+        "speeding up": "increased",
+        "slowing down": "decreased",
+        "steady": "stayed approximately steady",
+    }[trend]
+    return (f"Absolute pedestrian speed history: over {seconds}.{fraction} s, speed {change} "
+            f"({_a1_number(start_speed)} m/s initially, {_a1_number(end_speed)} m/s most recently).")
+
+
+def a2_prompt(
+    a1_text: str | None = None,
+    history_story: str | None = None,
+    previous: Optional[str] = None,
+    *,
+    features: A1Features | None = None,
+    flow_side: str | None = None,
+    history: tuple[PedestrianObservation, ...] | None = None,
+    scene_stamp_ns: int | None = None,
+    min_span_ns: int = 100_000_000,
+    tolerance_mps: float = 0.1,
+) -> str:
+    """Build A2 from structured features and history, or trusted legacy text.
+
+    The structured path renders one history statement and has no previous
+    decision. Legacy positional arguments remain available to existing callers.
+    """
+    if features is not None:
+        if any(value is not None for value in (a1_text, history_story, previous)):
+            raise ValueError("structured A2 requires features and optional history")
+        story = format_a2_history(history, scene_stamp_ns=scene_stamp_ns,
+                                  min_span_ns=min_span_ns, tolerance_mps=tolerance_mps)
+        head = format_a1_features(features, flow_side)
+        return head.replace(_A1_SPEED_PLACEHOLDER, story, 1) + _DECISION_INSTRUCTION
+
+    if a1_text is None or history_story is None:
+        raise TypeError("provide features or trusted A1 text and history text")
+    if any(value is not None for value in (flow_side, history, scene_stamp_ns)):
+        raise ValueError("structured A2 inputs require features")
     prev = f" Your previous decision was {previous}." if previous else ""
     head = a1_text.rsplit(" You are", 1)[0]
-    return f"{head} {history_story}{prev} You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT."
+    if _A1_SPEED_PLACEHOLDER in head and history_story:
+        head = head.replace(_A1_SPEED_PLACEHOLDER, history_story, 1)
+    else:
+        head = f"{head} {history_story}"
+    return head + prev + _DECISION_INSTRUCTION
 
 
 def a3_prompt(a2_text: str) -> str:

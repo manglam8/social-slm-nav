@@ -92,7 +92,7 @@ def test_a0_creates_no_odometry_or_clock_jump_entities(startup):
     assert not any(name.startswith("a1_") for name in startup.defaults)
 
 
-@pytest.mark.parametrize("name,value", [("prompt_stage", "a1"), ("prompt_stage", "A2"),
+@pytest.mark.parametrize("name,value", [("prompt_stage", "a1"), ("prompt_stage", "A3"),
     ("prompt_stage", True), ("a1_input_contract", "wall"), ("a1_odom_topic", ""),
     ("a1_max_observation_age_s", -1), ("a1_max_observation_age_s", math.nan),
     ("a1_history_size", 0), ("a1_prediction_horizon_s", math.inf),

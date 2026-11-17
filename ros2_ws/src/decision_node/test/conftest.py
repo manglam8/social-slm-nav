@@ -11,6 +11,21 @@ import pytest
 from decision_node.ollama_client import Reply
 
 
+class HumbleParameterException(Exception):
+    def __init__(self, error_msg, parameters, *args):
+        super().__init__(f"{error_msg}: {parameters}")
+
+
+class HumbleInvalidParameterTypeException(HumbleParameterException):
+    def __init__(self, desired_parameter, expected_type, *args):
+        Exception.__init__(self, f"{desired_parameter.name} expects {expected_type}", *args)
+
+
+class HumbleInvalidParameterValueException(HumbleParameterException):
+    def __init__(self, parameter, value, reason, *args):
+        super().__init__(f"Invalid value {value}: {reason}", parameter, *args)
+
+
 @pytest.fixture
 def node_module(monkeypatch):
     """Load the real node code against isolated import stubs; restore on teardown."""
@@ -23,6 +38,10 @@ def node_module(monkeypatch):
         "rcl_interfaces": {},
         "rcl_interfaces.msg": {"ParameterDescriptor": SimpleNamespace},
         "rclpy.action": {"ActionClient": Mock()},
+        "rclpy.exceptions": {
+            "InvalidParameterTypeException": HumbleInvalidParameterTypeException,
+            "InvalidParameterValueException": HumbleInvalidParameterValueException,
+        },
         "rclpy.node": {"Node": type("Node", (), {"__init__": lambda self, name: None})},
         "geometry_msgs": {}, "geometry_msgs.msg": {"PoseStamped": Mock(side_effect=lambda: SimpleNamespace(
             header=SimpleNamespace(frame_id="", stamp=None),

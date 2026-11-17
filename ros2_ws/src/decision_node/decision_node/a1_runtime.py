@@ -47,12 +47,21 @@ def velocity_in_map(vx: float, vy: float, yaw: float) -> tuple[float, float]:
 
 
 @dataclass(frozen=True)
+class PeopleIdentity:
+    """Names aligned with one accepted People snapshot. Instance identity is its revision."""
+
+    names: tuple[str | None, ...]
+    context: object | None
+
+
+@dataclass(frozen=True)
 class Scene:
     stamp_ns: int
     epoch: int
     people: tuple
     velocity_base: tuple[float, float]
     wall_deadline_ns: int
+    identity: PeopleIdentity | None = None
 
 
 class A1Runtime:
@@ -68,7 +77,7 @@ class A1Runtime:
     """
 
     def __init__(self, *, contract="unverified", max_age_s=0.5, history_size=100,
-                 wall_now=time.monotonic_ns):
+                 wall_now=time.monotonic_ns, capture_names=False):
         if contract not in ("unverified", VERIFIED_CONTRACT):
             raise ValueError("a1_input_contract must be unverified or verified_sim_time")
         finite(max_age_s)
@@ -83,19 +92,25 @@ class A1Runtime:
         self.history_size = history_size
         self.wall_now = wall_now
         self.epoch = 0
+        self.clock_epoch = 0
+        self.capture_names = capture_names
         self.last_now = None
         self.people = None
+        self.people_identity = None
         self.odometry = OrderedDict()
 
-    def reset(self):
+    def reset(self, *, new_clock=True):
         self.epoch += 1
+        if new_clock:
+            self.clock_epoch += 1
         self.people = None
+        self.people_identity = None
         self.odometry.clear()
         self.last_now = None
 
     def observe_clock(self, now_ns):
         if type(now_ns) is not int or now_ns <= 0:
-            self.reset()
+            self.reset(new_clock=False)
             raise A1Unavailable("simulation clock unavailable")
         if self.last_now is not None and now_ns < self.last_now:
             self.reset()
@@ -111,7 +126,7 @@ class A1Runtime:
         if self.contract != VERIFIED_CONTRACT:
             raise A1Unavailable("publisher simulation-time/velocity contract is unverified")
 
-    def accept_people(self, msg, now_ns):
+    def accept_people(self, msg, now_ns, *, context=None):
         self.observe_clock(now_ns)
         try:
             self._contract()
@@ -121,8 +136,9 @@ class A1Runtime:
             self._age(stamp, now_ns)
             if self.people is not None and stamp < self.people[0]:
                 raise A1Unavailable("out-of-order people observation")
+            people = tuple(msg.people) if self.capture_names else msg.people
             records = tuple((i, p.position.x, p.position.y, p.velocity.x, p.velocity.y)
-                            for i, p in enumerate(msg.people))
+                            for i, p in enumerate(people))
             for record in records:
                 finite(*record[1:])
             deadline = self.wall_now() + self.max_age_ns - (now_ns - stamp)
@@ -130,9 +146,18 @@ class A1Runtime:
                 deadline = min(deadline, self.people[2])
                 if records != self.people[1]:
                     self.epoch += 1
+            if self.capture_names:
+                names = tuple(getattr(person, "name", None) for person in people)
+                names = tuple(name if type(name) is str else None for name in names)
+                previous = self.people_identity
+                if (self.people is None or self.people[:2] != (stamp, records)
+                        or previous is None or previous.names != names
+                        or previous.context is not context):
+                    self.people_identity = PeopleIdentity(names, context)
             self.people = stamp, records, deadline
         except (ValueError, TypeError, AttributeError, OverflowError) as exc:
             self.people = None
+            self.people_identity = None
             self.epoch += 1
             raise A1Unavailable(str(exc)) from exc
 
@@ -176,7 +201,7 @@ class A1Runtime:
             raise A1Unavailable("no odometry at the exact pedestrian observation time")
         vx, vy, odom_deadline = self.odometry[stamp]
         scene = Scene(stamp, self.epoch, records, (vx, vy),
-                      min(people_deadline, odom_deadline))
+                      min(people_deadline, odom_deadline), self.people_identity)
         self.check_scene(scene, now_ns)
         return scene
 

@@ -214,3 +214,45 @@ Validation uses isolated ROS/message/action stubs and synthetic timestamps:
 PYTHONPATH=ros2_ws/src/decision_node python3 -m pytest -q \
   ros2_ws/src/decision_node/test human_ref/tests
 ```
+
+### A2 recent motion history
+
+Set `prompt_stage:=A2` at startup to use the A1 input gate and decision schema
+with the A2 prompt. A0 remains the default stage. A2 requires the same phase,
+clock, publisher timing/velocity contract, exact odometry pairing, and historical
+TF as A1. An invalid A1 scene blocks inference and endpoint fallback. A valid
+scene with unavailable identity or history can still use the A2 prompt with
+its history marked unavailable.
+
+The A2-only startup parameters are read-only:
+
+| Parameter | Default |
+| --- | --- |
+| `a2_identity_contract` | `unverified` |
+| `a2_identity_source` | empty |
+| `a2_history_window_s` | 2.0 |
+| `a2_max_observation_gap_s` | 0.5 |
+| `a2_min_history_span_s` | 0.1 |
+| `a2_max_samples_per_person` | 32 |
+| `a2_max_people` | 32 |
+| `a2_max_total_samples` | 512 |
+| `a2_max_name_length` | 128 |
+
+`verified_names` requires an expected source and a verifier that binds the
+actual People message publisher to a verified run. The production resolver
+currently attests no runs. A source label, topic, or publisher endpoint alone
+cannot establish that a scenario has stayed in the same run. The stubbed
+integration tests supply explicit run attestations. Live HuNavSim also still
+requires the A1 timing and velocity verification described above.
+ROS 2 Humble may deliver People messages without publisher metadata. A2
+accepts that callback form with history unavailable. Loss of attestation
+ends active tracks and preserves the last verified run's timestamp ordering
+and conflicts until a new verified run or clock epoch is established.
+
+History samples complete validated scenes at distinct observation stamps,
+independently of the inference worker. Pending exact pairs and historical TF
+are retried within the A1 freshness limits. A2 breaks continuity when a
+pending scene is lost, a scene conflicts at the same timestamp, or tracking
+loses identity. A history-backed inference carries the selected track and
+encounter from its original snapshot. It is discarded if freshness,
+publisher/run, track continuity, or selection is lost before dispatch.
