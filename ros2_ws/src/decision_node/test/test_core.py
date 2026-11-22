@@ -50,3 +50,19 @@ def test_nearest_and_prompt():
     assert p.pid == 2
     text = a0_prompt(p)
     assert "to your left" in text and "walking toward you" in text and "LEFT, RIGHT or STRAIGHT" in text
+
+
+def test_waypoint_ignores_heading_and_stays_in_lanes():
+    # Nov 22 run: robot turned during recovery; old code put the waypoint at y = -2.07, in the wall.
+    for yaw in (0.0, 0.6, -0.6, math.pi / 2):
+        lx, ly, lyaw = decision_to_waypoint("LEFT", 2.0, 0.3, yaw, 3.0, 0.8)
+        rx, ry, _ = decision_to_waypoint("RIGHT", 2.0, 0.3, yaw, 3.0, 0.8)
+        sx, sy, _ = decision_to_waypoint("STRAIGHT", 2.0, 0.3, yaw, 3.0, 0.8)
+        assert (lx, ly, lyaw) == (5.0, 0.8, 0.0)
+        assert (rx, ry) == (5.0, -0.8)
+        assert (sx, sy) == (5.0, 0.3)
+
+
+def test_waypoint_capped_at_goal():
+    wx, wy, _ = decision_to_waypoint("RIGHT", 16.5, 0.0, 0.0, 3.0, 0.8, x_max=18.0)
+    assert (wx, wy) == (18.0, -0.8)

@@ -192,14 +192,15 @@ def test_inference_dispatches_waypoint_then_endpoint(dispatch, phase, decision, 
     goal = node.nav.send_goal_async.call_args.args[0]
     assert len(goal.poses) == 2
     waypoint, endpoint = goal.poses
-    assert waypoint.pose.position.x == pytest.approx(20 + 3 * math.cos(yaw) - side * math.sin(yaw))
-    assert waypoint.pose.position.y == pytest.approx(4 + 3 * math.sin(yaw) + side * math.cos(yaw))
+    # Corridor coordinates: heading ignored, x capped at the goal, fixed lanes (waypoints.py).
+    assert waypoint.pose.position.x == pytest.approx(min(20 + 3, node.goal_x))
+    assert waypoint.pose.position.y == pytest.approx(side if side else 4.0)
     assert (endpoint.pose.position.x, endpoint.pose.position.y) == (node.goal_x, node.goal_y)
     for pose in goal.poses:
         assert pose.header.frame_id == "map"
         assert pose.header.stamp == "stamp"
         q = pose.pose.orientation
-        expected_yaw = yaw if pose is waypoint else 0.0
+        expected_yaw = 0.0
         assert q.x == q.y == 0.0
         assert q.z == pytest.approx(math.sin(expected_yaw / 2))
         assert q.w == pytest.approx(math.cos(expected_yaw / 2))

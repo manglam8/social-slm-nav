@@ -30,8 +30,8 @@ def test_map_offset_and_rotation_drive_selection_and_dispatch(dispatch, yaw):
     goal = node.nav.send_goal_async.call_args.args[0]
     assert len(goal.poses) == 2
     first, last = goal.poses
-    assert first.pose.position.x == pytest.approx(100 + 3 * math.cos(yaw) - .8 * math.sin(yaw))
-    assert first.pose.position.y == pytest.approx(50 + 3 * math.sin(yaw) + .8 * math.cos(yaw))
+    assert first.pose.position.x == pytest.approx(min(100 + 3, node.goal_x))
+    assert first.pose.position.y == pytest.approx(0.8)  # LEFT lane, corridor coordinates
     assert (last.pose.position.x, last.pose.position.y) == (node.goal_x, node.goal_y)
     assert all(p.header.frame_id == "map" for p in goal.poses)
     assert not hasattr(node, "pose") and not hasattr(node, "_on_odom")
