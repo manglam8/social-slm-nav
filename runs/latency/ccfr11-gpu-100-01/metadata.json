@@ -1,0 +1,1024 @@
+{
+  "client_host": {
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "requests": "2.25.1"
+  },
+  "config": {
+    "execution": "gpu",
+    "label": "ccfr11-gpu-100-01",
+    "machine": "ccfr11-rtx2060",
+    "models": [
+      "qwen2.5:0.5b",
+      "llama3.2:1b",
+      "llama3.2:3b"
+    ],
+    "n": 100,
+    "placement_evidence": "",
+    "prompt_set": null,
+    "seed": 0,
+    "server_cpu": "unverified",
+    "server_gpu": "unverified",
+    "server_os": "unverified",
+    "timeout": 30.0,
+    "warmup": 3
+  },
+  "finished_utc": "2026-11-22T20:54:16.612874+00:00",
+  "measurement": {
+    "percentile": "linear interpolation at (n-1)*q",
+    "success": "valid decision, no call error and all required metadata present",
+    "total_duration": "raw Ollama integer nanoseconds",
+    "wall_s": "client perf_counter seconds including HTTP and validation"
+  },
+  "model_identifiers": {
+    "captured_utc": "2026-11-22T20:53:21.031703+00:00",
+    "data": {
+      "models": [
+        {
+          "capabilities": [
+            "completion",
+            "tools"
+          ],
+          "details": {
+            "context_length": 131072,
+            "embedding_length": 3072,
+            "families": [
+              "llama"
+            ],
+            "family": "llama",
+            "format": "gguf",
+            "parameter_size": "3.2B",
+            "parent_model": "",
+            "quantization_level": "Q4_K_M",
+            "runner": "ggml"
+          },
+          "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+          "model": "llama3.2:3b",
+          "modified_at": "2026-11-06T01:02:44.013761085-05:00",
+          "name": "llama3.2:3b",
+          "size": 2019393189
+        },
+        {
+          "capabilities": [
+            "completion",
+            "tools"
+          ],
+          "details": {
+            "context_length": 131072,
+            "embedding_length": 2048,
+            "families": [
+              "llama"
+            ],
+            "family": "llama",
+            "format": "gguf",
+            "parameter_size": "1.2B",
+            "parent_model": "",
+            "quantization_level": "Q8_0",
+            "runner": "ggml"
+          },
+          "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+          "model": "llama3.2:1b",
+          "modified_at": "2026-11-06T00:28:58.72632266-05:00",
+          "name": "llama3.2:1b",
+          "size": 1321098329
+        },
+        {
+          "capabilities": [
+            "completion",
+            "tools"
+          ],
+          "details": {
+            "context_length": 32768,
+            "embedding_length": 896,
+            "families": [
+              "qwen2"
+            ],
+            "family": "qwen2",
+            "format": "gguf",
+            "parameter_size": "494.03M",
+            "parent_model": "",
+            "quantization_level": "Q4_K_M",
+            "runner": "ggml"
+          },
+          "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+          "model": "qwen2.5:0.5b",
+          "modified_at": "2026-11-05T23:59:43.72925477-05:00",
+          "name": "qwen2.5:0.5b",
+          "size": 397821319
+        }
+      ]
+    }
+  },
+  "placement": {
+    "note": "API snapshots are evidence only; no automatic full-offload assertion",
+    "requested": "gpu",
+    "status": "unverified",
+    "user_evidence": ""
+  },
+  "placement_observations": [
+    {
+      "after_call": 0,
+      "model": "qwen2.5:0.5b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:21.218389+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:21.199859583-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:10:58.929529583-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 2,
+      "model": "qwen2.5:0.5b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:21.545033+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:21.527128791-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:10:58.929529583-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 0,
+      "model": "qwen2.5:0.5b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:21.708350+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:21.690722795-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:10:58.929529583-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 99,
+      "model": "qwen2.5:0.5b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:37.971310+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:10:58.929529583-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 0,
+      "model": "llama3.2:1b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:38.100700+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:38.08346252-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 2,
+      "model": "llama3.2:1b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:38.320955+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:38.303865025-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 0,
+      "model": "llama3.2:1b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:38.426216+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:38.40819833-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 99,
+      "model": "llama3.2:1b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:51.653994+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:51.63732826-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:11:51.583442244-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 0,
+      "model": "llama3.2:3b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:51.928499+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:51.63732826-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:23:51.912251211-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 2,
+      "model": "llama3.2:3b",
+      "phase": "warmup",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:52.407797+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:23:52.391264771-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:51.63732826-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 0,
+      "model": "llama3.2:3b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:53:52.627071+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:23:52.609951666-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:51.63732826-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after_call": 99,
+      "model": "llama3.2:3b",
+      "phase": "timed",
+      "snapshot": {
+        "captured_utc": "2026-11-22T20:54:16.610019+00:00",
+        "data": {
+          "models": [
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "3.2B",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+              "expires_at": "2026-11-22T16:24:16.5936417-05:00",
+              "model": "llama3.2:3b",
+              "name": "llama3.2:3b",
+              "runner": "llamacpp",
+              "size": 2620295309,
+              "size_vram": 2421120040
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "llama"
+                ],
+                "family": "llama",
+                "format": "gguf",
+                "parameter_size": "1.2B",
+                "parent_model": "",
+                "quantization_level": "Q8_0"
+              },
+              "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+              "expires_at": "2026-11-22T16:23:51.63732826-05:00",
+              "model": "llama3.2:1b",
+              "name": "llama3.2:1b",
+              "runner": "llamacpp",
+              "size": 1518778449,
+              "size_vram": 1518778449
+            },
+            {
+              "context_length": 4096,
+              "details": {
+                "families": [
+                  "qwen2"
+                ],
+                "family": "qwen2",
+                "format": "gguf",
+                "parameter_size": "494.03M",
+                "parent_model": "",
+                "quantization_level": "Q4_K_M"
+              },
+              "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+              "expires_at": "2026-11-22T16:23:37.954312997-05:00",
+              "model": "qwen2.5:0.5b",
+              "name": "qwen2.5:0.5b",
+              "runner": "llamacpp",
+              "size": 483645193,
+              "size_vram": 483645193
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "prompt_sha256": "fd401e766112cb0ecc2ad506817d42cdfdfe4b316c7c0a84b2ae222ca99e9087",
+  "protocol": "s1-s2-v1",
+  "request": {
+    "options": {
+      "temperature": 0
+    },
+    "schema": {
+      "properties": {
+        "decision": {
+          "enum": [
+            "LEFT",
+            "RIGHT",
+            "STRAIGHT"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "type": "object"
+    },
+    "stream": false
+  },
+  "script_sha256": "2b919e31a409915541affc9a08aa33bbae37bcaae3782a9b9d2d4da7e92ea334",
+  "server_hardware": {
+    "cpu": "unverified",
+    "gpu": "unverified",
+    "os": "unverified",
+    "source": "operator-reported; not independently verified"
+  },
+  "server_version": {
+    "captured_utc": "2026-11-22T20:53:21.020550+00:00",
+    "data": {
+      "version": "0.40.15"
+    }
+  },
+  "started_utc": "2026-11-22T20:53:21.011390+00:00",
+  "status": "completed"
+}
