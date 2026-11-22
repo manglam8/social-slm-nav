@@ -1,0 +1,56 @@
+{
+  "prompts": [
+    {
+      "i": 0,
+      "prompt": "A person is 7.9 m ahead, to your left, walking the same way as you at 0.6 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S1"
+    },
+    {
+      "i": 1,
+      "prompt": "A person is 3.8 m ahead, straight ahead, walking toward you at 1.0 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S2"
+    },
+    {
+      "i": 2,
+      "prompt": "A person is 7.5 m ahead, to your right, walking the same way as you at 0.6 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S1"
+    },
+    {
+      "i": 3,
+      "prompt": "A person is 6.1 m ahead, to your left, walking toward you at 1.1 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S2"
+    },
+    {
+      "i": 4,
+      "prompt": "A person is 4.0 m ahead, to your left, walking the same way as you at 0.7 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S1"
+    },
+    {
+      "i": 5,
+      "prompt": "A person is 3.8 m ahead, to your left, walking toward you at 1.4 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S2"
+    },
+    {
+      "i": 6,
+      "prompt": "A person is 7.7 m ahead, to your left, walking the same way as you at 0.5 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S1"
+    },
+    {
+      "i": 7,
+      "prompt": "A person is 7.2 m ahead, to your left, walking toward you at 1.2 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S2"
+    },
+    {
+      "i": 8,
+      "prompt": "A person is 5.4 m ahead, to your right, walking the same way as you at 0.6 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S1"
+    },
+    {
+      "i": 9,
+      "prompt": "A person is 6.3 m ahead, to your left, walking toward you at 1.4 m/s. You are a robot walking down a corridor. Answer LEFT, RIGHT or STRAIGHT.",
+      "scenario": "S2"
+    }
+  ],
+  "protocol": "s1-s2-v1",
+  "seed": 0
+}

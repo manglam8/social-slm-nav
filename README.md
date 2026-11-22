@@ -42,8 +42,12 @@ social-slm-nav/
    ```
 4. Latency benchmark (T1.8):
    ```bash
-   python3 tools/bench_latency.py --models qwen2.5:0.5b llama3.2:1b llama3.2:3b --n 100
+   python3 tools/bench_latency.py --models qwen2.5:0.5b llama3.2:1b llama3.2:3b --n 100 --label YOUR_UNIQUE_RUN_LABEL --machine YOUR_MACHINE --execution cpu
    ```
+   Set machine/execution labels to match the intended server. Review the
+   [benchmark protocol](docs/latency_benchmark.md) for hardware metadata,
+   placement evidence, completed local CPU results, and output protection.
+   YorkU server CPU and GPU measurements are pending.
 5. Build the ROS 2 workspace:
    ```bash
    cd ros2_ws
