@@ -1,0 +1,9 @@
+--- a/src/HuNavSystemPlugin_fortress.cpp
++++ b/src/HuNavSystemPlugin_fortress.cpp
+@@ -1329,5 +1329,5 @@
+   ros_time.sec = static_cast<int32_t>(simTime.count());
+   ros_time.nanosec = static_cast<uint32_t>(simTimeNsec.count());
+-  agents.header.stamp = this->rosnode_->get_clock()->now(); //ros_time;
++  agents.header.stamp = ros_time;  // T1.7: simulation time, so a pause adds no time
+   std::vector<hunav_msgs::msg::Agent> vector;
+   vector.reserve(pedestrians_.size()); // Reserve space to avoid multiple allocations

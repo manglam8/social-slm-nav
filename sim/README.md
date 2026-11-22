@@ -24,7 +24,7 @@ Needs HuNavSim built as in `docs/install.md` (T1.4) plus the wrapper patch below
 ### One-time setup on a new machine
 
     # 1. Apply our fixes to the HuNavSim Fortress wrapper, then rebuild it
-    cd ~/hunav_ws/src/hunav_gazebo_fortress_wrapper && git apply ~/social-slm-nav/sim/patches/hunav_gazebo_fortress_wrapper_v2.0.patch
+    cd ~/hunav_ws/src/hunav_gazebo_fortress_wrapper && git apply ~/social-slm-nav/sim/patches/hunav_gazebo_fortress_wrapper_v2.0.patch && git apply ~/social-slm-nav/sim/patches/hunav_gazebo_fortress_wrapper_T1.7_stamp.patch
     # 2. Link our world, scenarios and behaviour trees into the wrapper
     W=~/hunav_ws/src/hunav_gazebo_fortress_wrapper
     ln -sf ~/social-slm-nav/sim/worlds/corridor.sdf $W/worlds/corridor.sdf
