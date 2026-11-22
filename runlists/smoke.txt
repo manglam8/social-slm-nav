@@ -1,0 +1,5 @@
+# One run per condition and scenario, seed 1 (a tuning seed), to check the harness end to end.
+B1 S1 1
+A0 S1 1
+B1 S2 1
+A0 S2 1
