@@ -1,7 +1,7 @@
 # Condition A0: minimal SLM baseline (T1.9). Starting values; log changes in DECISIONS.md.
 a0_decision_node:
   ros__parameters:
-    model: "qwen2.5:0.5b"
+    model: "llama3.2:3b"
     interval_s: 2.0          # starting value
     radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
     lookahead_m: 3.0         # starting value
