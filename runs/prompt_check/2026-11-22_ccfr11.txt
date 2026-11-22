@@ -1,0 +1,10 @@
+model | ending | moves toward person | answers by situation
+qwen2.5:0.5b | E0_current | 26/60 | S1 straight ahead:LEFT 6; S1 left:LEFT 11; S1 right:LEFT 13; S2 straight ahead:LEFT 5; S2 left:LEFT 15; S2 right:LEFT 10
+qwen2.5:0.5b | E1_move_to_pass | 26/60 | S1 straight ahead:LEFT 6; S1 left:LEFT 11; S1 right:LEFT 13; S2 straight ahead:LEFT 5; S2 left:LEFT 15; S2 right:LEFT 10
+qwen2.5:0.5b | E2_avoid | 26/60 | S1 straight ahead:LEFT 6; S1 left:LEFT 11; S1 right:LEFT 13; S2 straight ahead:LEFT 5; S2 left:LEFT 15; S2 right:LEFT 10
+llama3.2:1b | E0_current | 17/60 | S1 straight ahead:LEFT 6; S1 left:LEFT 3; S1 left:STRAIGHT 8; S1 right:LEFT 11; S1 right:STRAIGHT 2; S2 straight ahead:LEFT 2; S2 straight ahead:STRAIGHT 3; S2 left:LEFT 11; S2 left:STRAIGHT 4; S2 right:LEFT 9; S2 right:STRAIGHT 1
+llama3.2:1b | E1_move_to_pass | 22/60 | S1 straight ahead:STRAIGHT 6; S1 left:LEFT 11; S1 right:LEFT 9; S1 right:STRAIGHT 4; S2 straight ahead:LEFT 2; S2 straight ahead:STRAIGHT 3; S2 left:LEFT 7; S2 left:RIGHT 1; S2 left:STRAIGHT 7; S2 right:LEFT 5; S2 right:RIGHT 1; S2 right:STRAIGHT 4
+llama3.2:1b | E2_avoid | 15/60 | S1 straight ahead:RIGHT 2; S1 straight ahead:STRAIGHT 4; S1 left:STRAIGHT 11; S1 right:LEFT 5; S1 right:STRAIGHT 8; S2 straight ahead:LEFT 3; S2 straight ahead:STRAIGHT 2; S2 left:LEFT 13; S2 left:STRAIGHT 2; S2 right:LEFT 10
+llama3.2:3b | E0_current | 49/60 | S1 straight ahead:RIGHT 6; S1 left:LEFT 11; S1 right:RIGHT 13; S2 straight ahead:RIGHT 5; S2 left:LEFT 15; S2 right:RIGHT 10
+llama3.2:3b | E1_move_to_pass | 0/60 | S1 straight ahead:RIGHT 6; S1 left:RIGHT 11; S1 right:LEFT 13; S2 straight ahead:LEFT 3; S2 straight ahead:RIGHT 2; S2 left:RIGHT 15; S2 right:LEFT 10
+llama3.2:3b | E2_avoid | 26/60 | S1 straight ahead:LEFT 4; S1 straight ahead:RIGHT 2; S1 left:LEFT 11; S1 right:LEFT 13; S2 straight ahead:LEFT 5; S2 left:LEFT 15; S2 right:LEFT 10
