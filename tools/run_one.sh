@@ -14,9 +14,13 @@ OLLAMA_URL=${OLLAMA_URL:-http://127.0.0.1:11435}; HEADLESS=${HEADLESS:-0}
 OUT="$REPO/runs/$COND/$SCEN/1/$SEED"
 cond_l=$(echo "$COND" | tr 'A-Z' 'a-z')
 
-if [ -f "$OUT/metrics.json" ]; then echo "[run_one] $COND $SCEN $SEED already done, skipping"; exit 0; fi
+if [ -f "$OUT/run.json" ] && ! grep -q '"outcome": "crash"' "$OUT/run.json"; then
+  echo "[run_one] $COND $SCEN $SEED already done, skipping"; exit 0
+fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 set +u; source "$REPO/scripts/b1_env.sh"; source "$REPO/ros2_ws/install/setup.bash"; set -u
+# Logs go to files, which Python (ros2 launch) and rcutils buffer; the waits below read them live.
+export PYTHONUNBUFFERED=1 RCUTILS_LOGGING_BUFFERED_STREAM=0
 
 log() { echo "[run_one $(date +%T)] $*" | tee -a "$OUT/run_one.log"; }
 PGIDS=()
@@ -42,7 +46,7 @@ stop_all() {
 finish() {  # finish <outcome> [reason]
   local outcome=$1 reason=${2:-} wall=$(( $(date +%s) - T_START ))
   stop_all
-  python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" > /dev/null 2>> "$OUT/run_one.log"
+  [ "$outcome" != crash ] && python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" > /dev/null 2>> "$OUT/run_one.log"
   python3 - "$OUT/run.json" <<PY
 import json, sys
 json.dump({"condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
@@ -72,7 +76,12 @@ if [ "$HEADLESS" = 1 ]; then pkill -f "gz_args.*-g" 2>/dev/null; pkill -f "ign g
 # 2. Nav2 (same bring-up for every condition).
 start nav bash "$REPO/scripts/b1_bringup.sh"
 ok=0
-for _ in $(seq 1 60); do grep -q "lifecycle_manager_navigation\]: Managed nodes are active" "$OUT/nav.log" && { ok=1; break; }; sleep 2; done
+for _ in $(seq 1 60); do
+  # Ask the node itself rather than only trusting the log.
+  timeout 5 ros2 lifecycle get /bt_navigator 2>/dev/null | grep -q "^active" && { ok=1; break; }
+  grep -q "lifecycle_manager_navigation\]: Managed nodes are active" "$OUT/nav.log" && { ok=1; break; }
+  sleep 2
+done
 [ $ok = 1 ] || finish crash "Nav2 did not become active"
 log "Nav2 active"
 
