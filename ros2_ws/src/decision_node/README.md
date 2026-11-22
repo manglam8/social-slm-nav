@@ -1,6 +1,6 @@
 # A0 decision layer
 
-Minimal A0 targets ROS 2 Humble and uses `qwen2.5:0.5b` through Ollama by
+Minimal A0 targets ROS 2 Humble and uses `llama3.2:3b` through Ollama by
 default. It selects the nearest pedestrian ahead within `radius_m` (10 m by
 default), builds a one-line scene prompt, and validates the generated JSON
 `decision` as LEFT, RIGHT or STRAIGHT. Defaults are in
@@ -103,5 +103,5 @@ ranges.
 [Installation notes](../../../docs/install.md) and
 [simulation notes](../../../sim/README.md) contain project setup context and
 unfinished integration steps. A genuine `/slm_decision` capture requires real
-`qwen2.5:0.5b` inference through Ollama during an eligible pedestrian encounter;
+`llama3.2:3b` inference through Ollama during an eligible pedestrian encounter;
 fallback-only motion supplies no such evidence.

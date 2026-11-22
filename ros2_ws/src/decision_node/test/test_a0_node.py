@@ -145,10 +145,10 @@ def test_a0_parameter_and_config_defaults(node_module, monkeypatch):
     assert defaults["goal_x"] is None and defaults["goal_y"] is None
     assert node.goal_x == node.goal_y == 0.0
     assert defaults["goal_frame"] == node.goal_frame == "map"
-    assert defaults["model"] == node.model == "qwen2.5:0.5b"
+    assert defaults["model"] == node.model == "llama3.2:3b"
     config = (Path(__file__).resolve().parents[4] / "configs" / "a0.yaml").read_text()
     assert 'goal_frame: "map"' in config
-    assert 'model: "qwen2.5:0.5b"' in config
+    assert 'model: "llama3.2:3b"' in config
 
 
 @pytest.mark.parametrize("phase", [1, 2])

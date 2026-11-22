@@ -51,7 +51,7 @@ class A0Node(Node):
     def __init__(self):
         super().__init__("a0_decision_node")
         p = self.declare_parameter
-        self.model = p("model", "qwen2.5:0.5b").value
+        self.model = p("model", "llama3.2:3b").value
         self.interval_s = p("interval_s", 2.0).value          # starting value
         self.radius_m = p("radius_m", 10.0).value             # starting value
         self.lookahead_m = p("lookahead_m", 3.0).value        # starting value
