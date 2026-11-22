@@ -258,12 +258,12 @@ class A0Node(Node):
         wyaw = yaw
         if decision is not None:
             wx, wy, wyaw = decision_to_waypoint(
-                decision, x, y, yaw, self.lookahead_m, self.offset_m)
+                decision, x, y, yaw, self.lookahead_m, self.offset_m, x_max=self.goal_x)
             positions.insert(0, (wx, wy))
         goal = NavigateThroughPoses.Goal()
         self._check_stopping()
         stamp = self.get_clock().now().to_msg()
-        # Preserve avoidance heading; the corridor endpoint must face +X (yaw 0).
+        # Both poses face +X (yaw 0): the waypoint is in corridor coordinates (waypoints.py).
         qz, qw = math.sin(wyaw / 2), math.cos(wyaw / 2)
         norm = math.hypot(qz, qw)
         poses = []

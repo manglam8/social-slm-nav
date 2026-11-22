@@ -1,25 +1,30 @@
 """Map LEFT / RIGHT / STRAIGHT to a waypoint (T1.9).
 
-Look-ahead and sideways offset are starting values; log the ones you use in DECISIONS.md.
+Look-ahead and lane offset are starting values; log the ones you use in DECISIONS.md.
 """
 from __future__ import annotations
-
-import math
 
 
 def decision_to_waypoint(decision: str, x: float, y: float, yaw: float,
                          lookahead_m: float, offset_m: float,
-                         lane_y: float | None = None) -> tuple[float, float, float]:
-    """Return (x, y, yaw) in the map frame.
+                         lane_y: float | None = None,
+                         x_max: float | None = None) -> tuple[float, float, float]:
+    """Return (x, y, yaw) in the map frame, in corridor coordinates.
 
-    LEFT and RIGHT shift sideways by offset_m; STRAIGHT keeps the current lateral position
-    (or returns to lane_y if given). yaw is kept, assuming a straight corridor.
+    The corridor runs along +x with its centreline at y = 0. The waypoint is lookahead_m
+    further along the corridor (capped at x_max, normally the goal), in a fixed lane:
+    LEFT -> y = +offset_m, RIGHT -> y = -offset_m, STRAIGHT -> the current y (or lane_y).
+    The robot's heading is deliberately ignored (yaw is kept only for the call signature):
+    a waypoint placed along a turned heading can land inside a wall. On Nov 22 that gave
+    waypoints such as (4.29, -2.07) with the walls at y = +/-1.5, and Nav2 could not plan.
+    Returned yaw is 0 (facing along the corridor).
     """
     side = {"LEFT": 1.0, "RIGHT": -1.0, "STRAIGHT": 0.0}[decision]
-    fx, fy = math.cos(yaw), math.sin(yaw)
-    lx, ly = -fy, fx  # left unit vector
-    wx = x + fx * lookahead_m + lx * side * offset_m
-    wy = y + fy * lookahead_m + ly * side * offset_m
-    if decision == "STRAIGHT" and lane_y is not None:
-        wy = lane_y + fy * lookahead_m
-    return wx, wy, yaw
+    wx = x + lookahead_m
+    if x_max is not None:
+        wx = min(wx, x_max)
+    if side:
+        wy = side * offset_m
+    else:
+        wy = lane_y if lane_y is not None else y
+    return wx, wy, 0.0

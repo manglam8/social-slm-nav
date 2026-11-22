@@ -42,9 +42,9 @@ ros2 run decision_node a0_node --ros-args --params-file configs/a0.yaml \
 The robot endpoint coordinates remain pending confirmation from Tirth, who owns T1.5 corridor integration. The confirmed final heading is yaw 0 (facing +X) in both S1 and S2. Record confirmed
 map coordinates and their source in
 [DECISIONS.md](../../../DECISIONS.md). Pedestrian placements and corridor
-dimensions do not establish the robot endpoint. The avoidance waypoint retains
-the latest robot yaw under the current
-straight-corridor policy. The final endpoint uses the normalized identity
+dimensions do not establish the robot endpoint. The avoidance waypoint is placed in
+corridor coordinates (lookahead_m further along +X, capped at the goal; LEFT/RIGHT lanes at
+y = +/-offset_m; STRAIGHT keeps the current y) and faces +X; the robot's heading is ignored. The final endpoint uses the normalized identity
 quaternion (x=0, y=0, z=0, w=1), including in endpoint-only fallback.
 
 ## Navigation behavior
