@@ -20,6 +20,8 @@ from pathlib import Path
 
 ZONES = {"intimate": 0.45, "personal": 1.2, "social": 3.6}
 GOAL_TOLERANCE_M = 0.25  # Nav2's default xy_goal_tolerance
+CORRIDOR_HALF_WIDTH_M = 1.5  # inner wall faces at y = +/-1.5 (sim/worlds/corridor*.sdf)
+ROBOT_RADIUS_M = 0.22
 
 
 def load_trajectory(path: Path) -> dict[float, dict[str, tuple[float, float]]]:
@@ -70,6 +72,8 @@ def compute(frames: dict[float, dict[str, tuple[float, float]]], decisions: list
     m["time_to_goal_s"] = round(t_goal - t_start, 3) if t_goal is not None else None
     m["path_length_m"] = round(path, 3)
     m["duration_s"] = round(times[-1] - t_start, 3)
+    max_abs_y = max(abs(frames[t]["robot"][1]) for t in times if t <= end)
+    m["min_wall_clearance_m"] = round(CORRIDOR_HALF_WIDTH_M - max_abs_y - ROBOT_RADIUS_M, 3)
 
     # Distances to people, zone times and personal-zone entries (per person).
     min_d = math.inf

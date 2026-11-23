@@ -104,10 +104,13 @@ case "$COND" in
   *) finish crash "unknown condition $COND" ;;
 esac
 
-# 4. Wait for Nav2's verdict.
+# 4. Wait for the verdict: goal area reached (logged robot x >= GOAL_X - 0.25, the time-to-goal rule),
+#    Nav2's Goal succeeded / Goal failed, or the timeout. See DECISIONS.md (T1.6c, Nov 22).
 T_COND=$(date +%s)
+THRESH=$(python3 -c "print($GOAL_X - 0.25)")
 while [ $(( $(date +%s) - T_COND )) -lt "$TIMEOUT_S" ]; do
-  grep -q "bt_navigator\]: Goal succeeded" "$OUT/nav.log" && finish success
+  awk -F, -v th="$THRESH" '$2=="robot" && $3+0 >= th {f=1} END {exit !f}' "$OUT/trajectory.csv" 2>/dev/null && finish success goal_area
+  grep -q "bt_navigator\]: Goal succeeded" "$OUT/nav.log" && finish success nav2
   grep -q "bt_navigator\]: Goal failed" "$OUT/nav.log" && finish failed
   grep -qE "Ollama not reachable|Traceback" "$OUT/cond.log" 2>/dev/null && finish crash "condition node error (see cond.log)"
   sleep 2
