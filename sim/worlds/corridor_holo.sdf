@@ -1,0 +1,100 @@
+<?xml version="1.0" ?>
+<sdf version="1.7">
+  <world name="corridor">
+
+    <gui>
+      <camera name="user_camera">
+        <pose>10 -14 10 0 0.6 1.5708</pose>
+      </camera>
+    </gui>
+
+    <light name="sun" type="directional">
+      <cast_shadows>0</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+          <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.8 0.8 0.8 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_walls">
+      <static>true</static>
+      <pose>10 0 1 0 0 0</pose>
+      <link name="link">
+        <collision name="left_c"><pose>0 1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry></collision>
+        <visual name="left_v"><pose>0 1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+        <collision name="right_c"><pose>0 -1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry></collision>
+        <visual name="right_v"><pose>0 -1.6 0 0 0 0</pose><geometry><box><size>20.4 0.2 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+
+        <!-- Segmented start wall: 5 collision obstacles across width so HuNavSim cannot slip through -->
+        <collision name="start_c1"><pose>-10.1 -1.2 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="start_c2"><pose>-10.1 -0.6 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="start_c3"><pose>-10.1  0.0 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="start_c4"><pose>-10.1  0.6 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="start_c5"><pose>-10.1  1.2 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <visual name="start_v"><pose>-10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+
+        <!-- Segmented end wall: 5 collision obstacles across width -->
+        <collision name="end_c1"><pose>10.1 -1.2 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="end_c2"><pose>10.1 -0.6 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="end_c3"><pose>10.1  0.0 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="end_c4"><pose>10.1  0.6 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <collision name="end_c5"><pose>10.1  1.2 0 0 0 0</pose><geometry><box><size>0.2 0.7 2</size></box></geometry></collision>
+        <visual name="end_v"><pose>10.1 0 0 0 0 0</pose><geometry><box><size>0.2 3.4 2</size></box></geometry>
+          <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.3 0.3 0.3 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Holonomic robot (T1.6c): moves in x, y and yaw directly, as the professor advised
+         ("not how humans move" for differential drive). VelocityControl applies the /cmd_vel twist
+         to the model in its own frame every step; there are no wheels. Same body as the
+         differential-drive robot in corridor.sdf (cylinder radius 0.22 m = robot_radius), same
+         name, start pose and OdometryPublisher, so everything downstream is unchanged. -->
+    <model name="robot">
+      <pose>1 0 0 0 0 0</pose>
+
+      <link name="base_link">
+        <pose>0 0 0.06 0 0 0</pose>
+        <inertial>
+          <mass>10.0</mass>
+          <inertia><ixx>0.133</ixx><iyy>0.133</iyy><izz>0.242</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <collision name="body_collision">
+          <geometry><cylinder><radius>0.22</radius><length>0.12</length></cylinder></geometry>
+          <!-- Frictionless: the commanded velocity, not ground contact, moves the body -->
+          <surface><friction><ode><mu>0</mu><mu2>0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="body_visual">
+          <geometry><cylinder><radius>0.22</radius><length>0.12</length></cylinder></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+        </visual>
+      </link>
+
+      <plugin filename="ignition-gazebo-velocity-control-system" name="ignition::gazebo::systems::VelocityControl">
+        <topic>/cmd_vel</topic>
+      </plugin>
+
+      <plugin filename="ignition-gazebo-odometry-publisher-system" name="ignition::gazebo::systems::OdometryPublisher">
+        <odom_frame>odom</odom_frame>
+        <robot_base_frame>base_link</robot_base_frame>
+        <dimensions>2</dimensions>
+        <odom_publish_frequency>20</odom_publish_frequency>
+      </plugin>
+    </model>
+  </world>
+</sdf>

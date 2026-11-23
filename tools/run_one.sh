@@ -5,17 +5,20 @@
 #   scenario.yaml  run.json  metrics.json  trajectory.csv  decisions.jsonl  sim.log  nav.log  cond.log  logger.log
 # Environment (optional): TIMEOUT_S (wall seconds, default 300), GOAL_X (18.0), GOAL_Y (0.0),
 #   OLLAMA_URL (http://127.0.0.1:11435), HEADLESS=1 closes the Gazebo window after start-up.
+# DRIVE=holo (default, holonomic robot, T1.6c) or DRIVE=diff (differential drive, T1.6b).
 # Phase is 1 (world paused while the SLM thinks), as set in configs/a0.yaml.
 set -uo pipefail
 COND=${1:?condition, e.g. B1 or A0}; SCEN=${2:?S1 or S2}; SEED=${3:?seed}
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TIMEOUT_S=${TIMEOUT_S:-300}; GOAL_X=${GOAL_X:-18.0}; GOAL_Y=${GOAL_Y:-0.0}
 OLLAMA_URL=${OLLAMA_URL:-http://127.0.0.1:11435}; HEADLESS=${HEADLESS:-0}
-OUT="$REPO/runs/$COND/$SCEN/1/$SEED"
+export DRIVE=${DRIVE:-holo}
+case "$DRIVE" in holo|diff) ;; *) echo "DRIVE must be holo or diff"; exit 1 ;; esac
+OUT="$REPO/runs/$DRIVE/$COND/$SCEN/1/$SEED"
 cond_l=$(echo "$COND" | tr 'A-Z' 'a-z')
 
 if [ -f "$OUT/run.json" ] && ! grep -q '"outcome": "crash"' "$OUT/run.json"; then
-  echo "[run_one] $COND $SCEN $SEED already done, skipping"; exit 0
+  echo "[run_one] $DRIVE $COND $SCEN $SEED already done, skipping"; exit 0
 fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 set +u; source "$REPO/scripts/b1_env.sh"; source "$REPO/ros2_ws/install/setup.bash"; set -u
@@ -49,13 +52,13 @@ finish() {  # finish <outcome> [reason]
   [ "$outcome" != crash ] && python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" > /dev/null 2>> "$OUT/run_one.log"
   python3 - "$OUT/run.json" <<PY
 import json, sys
-json.dump({"condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
+json.dump({"drive": "$DRIVE", "condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
            "outcome": "$outcome", "reason": "$reason", "wall_s": $wall,
            "goal": [$GOAL_X, $GOAL_Y], "timeout_s": $TIMEOUT_S, "headless": $HEADLESS,
            "git": "$(git -C "$REPO" rev-parse --short HEAD)$(git -C "$REPO" diff --quiet || echo -dirty)",
            "started": "$(date -d @$T_START +%FT%T)"}, open(sys.argv[1], "w"), indent=2)
 PY
-  log "$COND $SCEN seed $SEED: $outcome ${reason:+($reason)} in ${wall}s wall"
+  log "$DRIVE $COND $SCEN seed $SEED: $outcome ${reason:+($reason)} in ${wall}s wall"
   exit 0
 }
 trap 'finish crash interrupted' INT TERM
