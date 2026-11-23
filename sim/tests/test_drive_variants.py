@@ -26,7 +26,7 @@ def test_worlds_differ_only_inside_the_robot_model():
 
 
 def test_nav2_configs_differ_only_in_listed_keys():
-    allowed = ("motion_model", "max_velocity", "min_velocity", "max_accel", "max_decel",
+    allowed = ("motion_model", "vy_std", "vy_max", "max_velocity", "min_velocity", "max_accel", "max_decel",
                "robot_model_type", "critics:", "TwirlingCritic", "twirling_cost", "enabled: true", "# T1.6c",
                "# sim/tests/test_drive_variants.py")
     diff = changed_lines(REPO / "configs/b1_nav2.yaml", REPO / "configs/b1_nav2_holo.yaml")

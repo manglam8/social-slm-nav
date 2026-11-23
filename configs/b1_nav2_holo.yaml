@@ -147,11 +147,11 @@ controller_server:
       model_dt: 0.05
       batch_size: 1000
       vx_std: 0.2
-      vy_std: 0.2
+      vy_std: 0.1                    # T1.6c tuning 1 (was 0.2): less sideways noise; smoke runs touched the walls
       wz_std: 0.4
       vx_max: 0.8
       vx_min: -0.35
-      vy_max: 0.5
+      vy_max: 0.3                    # T1.6c tuning 1 (was 0.5)
       wz_max: 1.0
       iteration_count: 1
       prune_distance: 1.7
@@ -412,8 +412,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.8, 0.5, 1.0]     # T1.6c: sideways 0.5 m/s = MPPI vy_max
-    min_velocity: [-0.35, -0.5, -1.0]
+    max_velocity: [0.8, 0.3, 1.0]     # T1.6c: sideways limit = MPPI vy_max (tuning 1: 0.3)
+    min_velocity: [-0.35, -0.3, -1.0]
     max_accel: [2.5, 2.5, 3.2]
     max_decel: [-2.5, -2.5, -3.2]
     odom_topic: "odom"
