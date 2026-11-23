@@ -254,7 +254,7 @@ def figures(runs, encounters, out: Path) -> list[str]:
             ax.axhline(0.5, color="black", linewidth=0.6, linestyle=":")
             ax.set_title(f"{drive} robot")
             if ax is axes[0][0]:
-                ax.set_ylabel("Encounters passed on the robot's right")
+                ax.set_ylabel("Share of encounters: robot kept\nright of the person (person on its left)")
         fig.legend([plt.Rectangle((0, 0), 1, 1, facecolor="white", edgecolor="black", hatch=hatches[j % len(hatches)])
                     for j in range(len(conds))], conds, loc="upper right", frameon=False, ncol=len(conds))
         fig.tight_layout(rect=(0, 0, 1, 0.9))
