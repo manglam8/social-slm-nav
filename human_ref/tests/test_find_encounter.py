@@ -51,3 +51,15 @@ def test_standing_other_is_not_an_encounter():
     ego = track(0.0, 1.0, 0.0)
     assert find_encounter(ego, track(4.0, 0.0, 0.8)) is None        # standing person
     assert find_encounter(ego, track(2.0, 0.2, 0.8)) is not None    # slow walker (like S1's 0.25 m/s)
+
+
+def test_sidestep_at_closest_approach_keeps_the_travel_direction():
+    # Holonomic robot overtaking at 0.5 m/s, sliding sideways for 0.4 s right at closest approach.
+    t = np.arange(81) * 0.1
+    x = 0.5 * t
+    y = np.where((t > 3.8) & (t < 4.2), (t - 3.8) * 1.5, np.where(t >= 4.2, 0.6, 0.0))
+    x = np.where((t > 3.8) & (t < 4.2), 1.9, np.where(t >= 4.2, x - 0.2, x))
+    ego = np.c_[t, x, y]
+    other = track(1.0, 0.25, 1.6)          # slower walker ahead, on the robot's left
+    m = find_encounter(ego, other)
+    assert m is not None and m.kind == "same" and m.passed_right

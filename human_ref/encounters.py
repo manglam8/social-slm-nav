@@ -26,9 +26,20 @@ def _velocity(track: np.ndarray) -> np.ndarray:
     return np.vstack([v, v[-1:]])
 
 
+def _net_direction(track: np.ndarray) -> np.ndarray:
+    """Direction of travel = net displacement over the track (unit vector, or zeros).
+
+    Used instead of the instantaneous velocity: a holonomic robot changing lane, or a jittery
+    human track, can momentarily move sideways, which says nothing about where it is going
+    (Nov 23: robot encounters rejected as "neither same nor opposite")."""
+    d = track[-1, 1:3] - track[0, 1:3]
+    n = np.linalg.norm(d)
+    return d / n if n > 1e-9 else np.zeros(2)
+
+
 def classify(ego: np.ndarray, other: np.ndarray, same_deg: float, opposite_deg: float) -> str | None:
-    """Label a pair from the angle between their mean headings; None if neither."""
-    ve, vo = _velocity(ego).mean(axis=0), _velocity(other).mean(axis=0)
+    """Label a pair from the angle between their directions of travel; None if neither."""
+    ve, vo = _net_direction(ego), _net_direction(other)
     cos = np.dot(ve, vo) / (np.linalg.norm(ve) * np.linalg.norm(vo) + 1e-9)
     ang = np.degrees(np.arccos(np.clip(cos, -1, 1)))
     if ang <= same_deg:
@@ -48,7 +59,7 @@ def measure(ego: np.ndarray, other: np.ndarray, kind: str, half_window_s: float)
     t0 = ego[k, 0]
     win = (ego[:, 0] >= t0 - half_window_s) & (ego[:, 0] <= t0 + half_window_s)
     ve = _velocity(ego)
-    heading = ve[k] / (np.linalg.norm(ve[k]) + 1e-9)
+    heading = _net_direction(ego[win])  # direction of travel over the window, not the sideways moment
     rel = other[k, 1:3] - ego[k, 1:3]
     # cross product z: positive = other is on ego's left => ego passed on its right
     cross = heading[0] * rel[1] - heading[1] * rel[0]
@@ -63,7 +74,7 @@ def measure(ego: np.ndarray, other: np.ndarray, kind: str, half_window_s: float)
 ENCOUNTER_RADIUS_M = 3.0   # the two come at least this close
 HALF_WINDOW_S = 2.0        # measures over +/- this around closest approach
 SAME_DEG, OPPOSITE_DEG = 45.0, 135.0
-MIN_EGO_SPEED = 0.3        # m/s at closest approach; standing people do not "pass"
+MIN_EGO_SPEED = 0.3        # m/s net over the window; standing people do not "pass"
 MIN_OTHER_SPEED = 0.15     # m/s net over the window; passing someone who stands still is not an overtaking or head-on encounter
                            # (hand check, Nov 23: 14 of 30 same-direction samples had a standing other).
                            # Below the simulated walkers' 0.225-0.275 m/s (S1), above standing noise.
@@ -89,15 +100,12 @@ def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | N
     if ego[0, 0] > t0 - HALF_WINDOW_S + 1e-6 or ego[-1, 0] < t0 + HALF_WINDOW_S - 1e-6:
         return "window not fully observed", None  # window not fully observed
     win = (ego[:, 0] >= t0 - HALF_WINDOW_S - 1e-6) & (ego[:, 0] <= t0 + HALF_WINDOW_S + 1e-6)
-    ve = _velocity(ego)
-    if np.linalg.norm(ve[k]) < MIN_EGO_SPEED:
-        return "ego slower than MIN_EGO_SPEED", None
     ew, ow = ego[win], other[win]
     if np.linalg.norm(ew[-1, 1:3] - ew[0, 1:3]) / max(ew[-1, 0] - ew[0, 0], 1e-9) < MIN_EGO_SPEED:
         return "ego net speed below MIN_EGO_SPEED", None  # same net-displacement test for ego
     if np.linalg.norm(ow[-1, 1:3] - ow[0, 1:3]) / max(ow[-1, 0] - ow[0, 0], 1e-9) < MIN_OTHER_SPEED:
         return "other net speed below MIN_OTHER_SPEED", None  # net displacement over the window: jittery standing tracks have noisy instant speeds
-    heading = ve[k] / np.linalg.norm(ve[k])
+    heading = _net_direction(ew)
     lon = (other[win, 1:3] - ego[win, 1:3]) @ heading
     if not (lon[0] > 0 > lon[-1]):
         return "no pass within the window", None
