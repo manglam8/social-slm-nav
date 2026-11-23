@@ -1,0 +1,22 @@
+# A1 (T2.3 minimal) for the presentation set: both scenarios, final seeds 101-110.
+# Run with the same DRIVE as the B1/A0 batch it is compared with.
+A1 S1 101
+A1 S1 102
+A1 S1 103
+A1 S1 104
+A1 S1 105
+A1 S1 106
+A1 S1 107
+A1 S1 108
+A1 S1 109
+A1 S1 110
+A1 S2 101
+A1 S2 102
+A1 S2 103
+A1 S2 104
+A1 S2 105
+A1 S2 106
+A1 S2 107
+A1 S2 108
+A1 S2 109
+A1 S2 110
