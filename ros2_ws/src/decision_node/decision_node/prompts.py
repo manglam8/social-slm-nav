@@ -51,11 +51,15 @@ def a0_prompt(p: Person) -> str:
 
 
 def a1_prompt(p: Person, closest_approach_m: float, time_to_closest_s: float,
-              speed_trend: str, flow_side: Optional[str]) -> str:
+              speed_trend: str, flow_side: Optional[str], horizon_s: float = 10.0) -> str:
     """A1: A0 plus computed features (T2.3)."""
     line = a0_prompt(p).rsplit(" You are", 1)[0]
-    extra = (f" If nobody changes course you pass {closest_approach_m:.1f} m apart "
-             f"in {time_to_closest_s:.1f} s. Their speed is {speed_trend}.")
+    if time_to_closest_s >= horizon_s:  # prediction cut off at the horizon (features.a1_features)
+        extra = (f" If nobody changes course you are still {closest_approach_m:.1f} m apart "
+                 f"in {time_to_closest_s:.1f} s. Their speed is {speed_trend}.")
+    else:
+        extra = (f" If nobody changes course you pass {closest_approach_m:.1f} m apart "
+                 f"in {time_to_closest_s:.1f} s. Their speed is {speed_trend}.")
     if flow_side:
         extra += f" People here mostly keep to the {flow_side.lower()}."
     return line + extra + " You are a robot walking down a corridor. Which way do you move to get past them: LEFT, RIGHT or STRAIGHT?"

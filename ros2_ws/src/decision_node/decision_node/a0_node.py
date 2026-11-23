@@ -27,7 +27,8 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 
 from decision_node.ollama_client import A0_SCHEMA, ask
-from decision_node.prompts import Person, a0_prompt, nearest
+from decision_node.features import a1_features
+from decision_node.prompts import Person, a0_prompt, a1_prompt, nearest
 from decision_node.waypoints import decision_to_waypoint, lane_change_allowed
 from run_harness.world_control import PausedWorld
 
@@ -57,6 +58,12 @@ class A0Node(Node):
         self.lookahead_m = p("lookahead_m", 3.0).value        # starting value
         self.offset_m = p("offset_m", 0.8).value              # starting value
         self.final_approach_m = p("final_approach_m", 1.5).value  # no lane change this close to the goal
+        self.prompt_stage = p("prompt_stage", "A0").value      # A0, or A1 = A0 + computed features (T2.3)
+        if self.prompt_stage not in ("A0", "A1"):
+            self.destroy_node()
+            raise ValueError("prompt_stage must be A0 or A1")
+        self._last_pose = None    # (sim time s, x, y) at the previous tick, for the robot's velocity (A1)
+        self._speeds = {}         # person id -> recent speeds at ticks, oldest first (A1)
         self.phase = p("phase", 1).value                      # 1 = pause world, 2 = moving
         self.world = p("world_name", "TODO_world_name").value
         self.goal_frame = p("goal_frame", "map").value
@@ -156,13 +163,15 @@ class A0Node(Node):
             if pose is None:
                 return
             target = nearest(self._robot_frame(pose, people), self.radius_m)
+            a1_inputs = self._a1_update(pose, people, target) if self.prompt_stage == "A1" else None
             if target is None:
                 with self._state_lock:
                     if self._goal_attempted:
                         return
                 action, args = self._fallback, ()
             else:
-                action, args = self._decide, (a0_prompt(target),)
+                prompt = a0_prompt(target) if a1_inputs is None else a1_prompt(target, *a1_inputs, None)
+                action, args = self._decide, (prompt,)
             if self.phase == 1:
                 handed_off = True  # The selected action owns cleanup on exceptions.
                 action(*args)  # Phase-1 inference remains synchronous.
@@ -183,6 +192,29 @@ class A0Node(Node):
             if not handed_off:
                 with self._state_lock:
                     self.busy = False
+
+    def _a1_update(self, pose, people, target):
+        """Update A1 history every tick; return (closest approach, time, trend) for the target.
+
+        Robot velocity is the displacement since the previous tick over simulation time (the
+        ticks are interval_s apart), rotated into the robot frame. Person speed history keeps the
+        last 3 ticks (about 4 s). Group flow is not used: with two people there is no flow.
+        """
+        x, y, yaw = pose
+        now = self.get_clock().now().nanoseconds / 1e9
+        vx = vy = 0.0
+        if self._last_pose is not None and now - self._last_pose[0] > 1e-3:
+            dt = now - self._last_pose[0]
+            mvx, mvy = (x - self._last_pose[1]) / dt, (y - self._last_pose[2]) / dt
+            c, s = math.cos(-yaw), math.sin(-yaw)
+            vx, vy = c * mvx - s * mvy, s * mvx + c * mvy
+        self._last_pose = (now, x, y)
+        for pid, _px, _py, pvx, pvy in people:
+            self._speeds[pid] = (self._speeds.get(pid, []) + [math.hypot(pvx, pvy)])[-3:]
+        if target is None:
+            return None
+        return a1_features(target.x, target.y, target.vx, target.vy, vx, vy,
+                           self._speeds.get(target.pid, []))
 
     def prepare_shutdown(self) -> bool:
         """Stop new work; allow destruction only after the tracked worker exits.

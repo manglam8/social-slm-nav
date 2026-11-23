@@ -64,6 +64,7 @@ def gate(node_module, monkeypatch):
     node._worker = None
     node.goal_frame = "map"
     node.goal_x, node.goal_y = 10.0, 2.0  # Synthetic unit-test endpoint.
+    node.prompt_stage, node._last_pose, node._speeds = "A0", None, {}
     node.people, node._people_frame = None, None
     node.tf_buffer = Mock()
     node.tf_buffer.lookup_transform.return_value = robot_tf()

@@ -30,3 +30,25 @@ def speed_trend(speeds: Sequence[float], tol: float = 0.1) -> str:
     if delta < -tol:
         return "slowing down"
     return "steady"
+
+
+A1_HORIZON_S = 10.0  # predictions are cut off here (DECISIONS.md, T2.3)
+
+
+def a1_features(px: float, py: float, pvx: float, pvy: float,
+                robot_vx: float, robot_vy: float, speeds: Sequence[float],
+                horizon_s: float = A1_HORIZON_S) -> tuple[float, float, str]:
+    """A1 inputs for one person, all in the robot frame (x forward, y left).
+
+    (px, py) person position; (pvx, pvy) person velocity; (robot_vx, robot_vy) robot velocity;
+    speeds: the person's recent speeds, oldest first. Returns (closest approach m, time to it s,
+    speed trend), assuming both keep their current velocity, within horizon_s: when the two
+    move at almost the same speed the unlimited answer would be minutes away, which says
+    nothing useful about the next few seconds.
+    """
+    rvx, rvy = pvx - robot_vx, pvy - robot_vy
+    ca, tca = closest_approach(px, py, rvx, rvy)
+    if tca > horizon_s:
+        tca = horizon_s
+        ca = math.hypot(px + rvx * horizon_s, py + rvy * horizon_s)
+    return ca, tca, speed_trend(speeds)
