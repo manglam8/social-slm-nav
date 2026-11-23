@@ -116,6 +116,11 @@ while [ $(( $(date +%s) - T_COND )) -lt "$TIMEOUT_S" ]; do
   grep -q "bt_navigator\]: Goal succeeded" "$OUT/nav.log" && finish success nav2
   grep -q "bt_navigator\]: Goal failed" "$OUT/nav.log" && finish failed
   grep -qE "Ollama not reachable|Traceback" "$OUT/cond.log" 2>/dev/null && finish crash "condition node error (see cond.log)"
+  # Infrastructure check (Nov 22, holo A0 S2 seed 1): goals were sent and accepted, but the robot never
+  # moved and the run timed out. A robot that has not moved 0.5 m within 60 s of the goal is a crash, not a result.
+  if [ $(( $(date +%s) - T_COND )) -ge 60 ] && ! awk -F, '$2=="robot" {x=$3+0; if (n++==0) x0=x; if (x-x0>0.5 || x0-x>0.5) f=1} END {exit !f}' "$OUT/trajectory.csv" 2>/dev/null; then
+    finish crash "robot did not move within 60 s of the goal"
+  fi
   sleep 2
 done
 finish timeout
