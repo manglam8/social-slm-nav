@@ -65,3 +65,10 @@ def test_csv_round_trip(tmp_path):
                  "0.1,robot,1.1,0,1,0,0\n0.1,agent1,5,1,0,0,\n")
     f = rm.load_trajectory(p)
     assert f[0.1]["robot"] == (1.1, 0.0) and f[0.0]["agent1"] == (5.0, 1.0)
+
+
+def test_wall_clearance():
+    f = frames_straight(1.0)
+    assert math.isclose(rm.compute(f, [], goal_x=18.0)["min_wall_clearance_m"], 1.28, abs_tol=1e-6)
+    f[0.5]["robot"] = (f[0.5]["robot"][0], -1.2)
+    assert math.isclose(rm.compute(f, [], goal_x=18.0)["min_wall_clearance_m"], 0.08, abs_tol=1e-6)

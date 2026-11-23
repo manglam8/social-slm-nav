@@ -5,17 +5,20 @@
 #   scenario.yaml  run.json  metrics.json  trajectory.csv  decisions.jsonl  sim.log  nav.log  cond.log  logger.log
 # Environment (optional): TIMEOUT_S (wall seconds, default 300), GOAL_X (18.0), GOAL_Y (0.0),
 #   OLLAMA_URL (http://127.0.0.1:11435), HEADLESS=1 closes the Gazebo window after start-up.
+# DRIVE=holo (default, holonomic robot, T1.6c) or DRIVE=diff (differential drive, T1.6b).
 # Phase is 1 (world paused while the SLM thinks), as set in configs/a0.yaml.
 set -uo pipefail
 COND=${1:?condition, e.g. B1 or A0}; SCEN=${2:?S1 or S2}; SEED=${3:?seed}
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TIMEOUT_S=${TIMEOUT_S:-300}; GOAL_X=${GOAL_X:-18.0}; GOAL_Y=${GOAL_Y:-0.0}
 OLLAMA_URL=${OLLAMA_URL:-http://127.0.0.1:11435}; HEADLESS=${HEADLESS:-0}
-OUT="$REPO/runs/$COND/$SCEN/1/$SEED"
+export DRIVE=${DRIVE:-holo}
+case "$DRIVE" in holo|diff) ;; *) echo "DRIVE must be holo or diff"; exit 1 ;; esac
+OUT="$REPO/runs/$DRIVE/$COND/$SCEN/1/$SEED"
 cond_l=$(echo "$COND" | tr 'A-Z' 'a-z')
 
 if [ -f "$OUT/run.json" ] && ! grep -q '"outcome": "crash"' "$OUT/run.json"; then
-  echo "[run_one] $COND $SCEN $SEED already done, skipping"; exit 0
+  echo "[run_one] $DRIVE $COND $SCEN $SEED already done, skipping"; exit 0
 fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 set +u; source "$REPO/scripts/b1_env.sh"; source "$REPO/ros2_ws/install/setup.bash"; set -u
@@ -41,6 +44,9 @@ stop_all() {
   # Leftovers seen before (T1.6b notes): the /clock bridge and Gazebo can outlive Ctrl+C.
   pkill -f parameter_bridge 2>/dev/null; pkill -f "ign gazebo" 2>/dev/null; pkill -f "gz sim" 2>/dev/null
   pkill -f a0_node 2>/dev/null; pkill -f run_logger 2>/dev/null; pkill -f hunav_agent_manager 2>/dev/null
+  # Nav2 servers left over from the previous run keep the same node names, and the next
+  # bring-up can then hang in "Configuring controller_server" (seen twice on Nov 22).
+  pkill -f "controller_server|planner_server|bt_navigator|behavior_server|smoother_server|waypoint_follower|velocity_smoother|lifecycle_manager|map_server" 2>/dev/null
   sleep 2
 }
 finish() {  # finish <outcome> [reason]
@@ -49,18 +55,18 @@ finish() {  # finish <outcome> [reason]
   [ "$outcome" != crash ] && python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" > /dev/null 2>> "$OUT/run_one.log"
   python3 - "$OUT/run.json" <<PY
 import json, sys
-json.dump({"condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
+json.dump({"drive": "$DRIVE", "condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
            "outcome": "$outcome", "reason": "$reason", "wall_s": $wall,
            "goal": [$GOAL_X, $GOAL_Y], "timeout_s": $TIMEOUT_S, "headless": $HEADLESS,
            "git": "$(git -C "$REPO" rev-parse --short HEAD)$(git -C "$REPO" diff --quiet || echo -dirty)",
            "started": "$(date -d @$T_START +%FT%T)"}, open(sys.argv[1], "w"), indent=2)
 PY
-  log "$COND $SCEN seed $SEED: $outcome ${reason:+($reason)} in ${wall}s wall"
+  log "$DRIVE $COND $SCEN seed $SEED: $outcome ${reason:+($reason)} in ${wall}s wall"
   exit 0
 }
 trap 'finish crash interrupted' INT TERM
 T_START=$(date +%s)
-pgrep -af "ign gazebo|gz sim|parameter_bridge|a0_node" > /dev/null && { log "processes from an earlier run are still alive; cleaning up"; stop_all; }
+pgrep -af "ign gazebo|gz sim|parameter_bridge|a0_node|controller_server|bt_navigator" > /dev/null && { log "processes from an earlier run are still alive; cleaning up"; stop_all; }
 
 # 1. Scenario file for this seed, then the simulation.
 python3 "$REPO/sim/make_scenario.py" "$SCEN" "$SEED" > "$OUT/scenario.yaml" || finish crash "make_scenario failed"
@@ -76,13 +82,13 @@ if [ "$HEADLESS" = 1 ]; then pkill -f "gz_args.*-g" 2>/dev/null; pkill -f "ign g
 # 2. Nav2 (same bring-up for every condition).
 start nav bash "$REPO/scripts/b1_bringup.sh"
 ok=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 12); do
   # Ask the node itself rather than only trusting the log.
   timeout 5 ros2 lifecycle get /bt_navigator 2>/dev/null | grep -q "^active" && { ok=1; break; }
   grep -q "lifecycle_manager_navigation\]: Managed nodes are active" "$OUT/nav.log" && { ok=1; break; }
   sleep 2
 done
-[ $ok = 1 ] || finish crash "Nav2 did not become active"
+[ $ok = 1 ] || finish crash "Nav2 did not become active"  # normally 3-12 s; give up after about 1 minute and let the batch retry
 log "Nav2 active"
 
 # 3. Logger, then the condition.
@@ -101,12 +107,20 @@ case "$COND" in
   *) finish crash "unknown condition $COND" ;;
 esac
 
-# 4. Wait for Nav2's verdict.
+# 4. Wait for the verdict: goal area reached (logged robot x >= GOAL_X - 0.25, the time-to-goal rule),
+#    Nav2's Goal succeeded / Goal failed, or the timeout. See DECISIONS.md (T1.6c, Nov 22).
 T_COND=$(date +%s)
+THRESH=$(python3 -c "print($GOAL_X - 0.25)")
 while [ $(( $(date +%s) - T_COND )) -lt "$TIMEOUT_S" ]; do
-  grep -q "bt_navigator\]: Goal succeeded" "$OUT/nav.log" && finish success
+  awk -F, -v th="$THRESH" '$2=="robot" && $3+0 >= th {f=1} END {exit !f}' "$OUT/trajectory.csv" 2>/dev/null && finish success goal_area
+  grep -q "bt_navigator\]: Goal succeeded" "$OUT/nav.log" && finish success nav2
   grep -q "bt_navigator\]: Goal failed" "$OUT/nav.log" && finish failed
   grep -qE "Ollama not reachable|Traceback" "$OUT/cond.log" 2>/dev/null && finish crash "condition node error (see cond.log)"
+  # Infrastructure check (Nov 22, holo A0 S2 seed 1): goals were sent and accepted, but the robot never
+  # moved and the run timed out. A robot that has not moved 0.5 m within 60 s of the goal is a crash, not a result.
+  if [ $(( $(date +%s) - T_COND )) -ge 60 ] && ! awk -F, '$2=="robot" {x=$3+0; if (n++==0) x0=x; if (x-x0>0.5 || x0-x>0.5) f=1} END {exit !f}' "$OUT/trajectory.csv" 2>/dev/null; then
+    finish crash "robot did not move within 60 s of the goal"
+  fi
   sleep 2
 done
 finish timeout

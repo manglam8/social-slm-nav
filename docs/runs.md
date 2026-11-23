@@ -10,7 +10,11 @@ starts Nav2 (`scripts/b1_bringup.sh`, the same for every condition), starts the 
 It waits for Nav2's `Goal succeeded` or `Goal failed` (or `TIMEOUT_S`, default 300 s wall),
 stops everything, and computes `metrics.json` (`analysis/run_metrics.py`).
 
-Output: `runs/<cond>/<scenario>/1/<seed>/` with `run.json` (outcome, wall time, git commit),
+Robot: `DRIVE=holo` (default, holonomic, T1.6c) or `DRIVE=diff` (differential drive, T1.6b), e.g.
+`DRIVE=diff bash tools/run_batch.sh runlists/presentation.txt`. Both share the same scenarios, Nav2
+settings apart from the motion model, and A0 code, so they can be compared.
+
+Output: `runs/<drive>/<cond>/<scenario>/1/<seed>/` with `run.json` (outcome, wall time, git commit),
 `metrics.json`, `trajectory.csv` (10 Hz simulation time), `decisions.jsonl`, `scenario.yaml` and logs.
 
 Many runs (skips finished ones, retries a crash once, lists repeat crashes in `runs/failed_runs.csv`):
