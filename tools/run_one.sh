@@ -79,13 +79,13 @@ if [ "$HEADLESS" = 1 ]; then pkill -f "gz_args.*-g" 2>/dev/null; pkill -f "ign g
 # 2. Nav2 (same bring-up for every condition).
 start nav bash "$REPO/scripts/b1_bringup.sh"
 ok=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 12); do
   # Ask the node itself rather than only trusting the log.
   timeout 5 ros2 lifecycle get /bt_navigator 2>/dev/null | grep -q "^active" && { ok=1; break; }
   grep -q "lifecycle_manager_navigation\]: Managed nodes are active" "$OUT/nav.log" && { ok=1; break; }
   sleep 2
 done
-[ $ok = 1 ] || finish crash "Nav2 did not become active"
+[ $ok = 1 ] || finish crash "Nav2 did not become active"  # normally 3-12 s; give up after about 1 minute and let the batch retry
 log "Nav2 active"
 
 # 3. Logger, then the condition.
