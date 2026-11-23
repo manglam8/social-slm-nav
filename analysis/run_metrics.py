@@ -48,7 +48,12 @@ def load_decisions(path: Path) -> list[dict]:
 
 
 def compute(frames: dict[float, dict[str, tuple[float, float]]], decisions: list[dict],
-            goal_x: float) -> dict:
+            goal_x: float, nav2_success: bool = False) -> dict:
+    """nav2_success: Nav2 reported the goal reached (run.json reason "nav2"). Nav2 checks a 0.25 m
+    radius around the goal, so the robot was in the goal area, but the harness can stop the
+    logger before a sample there is written. Time to goal then ends at the last sample
+    (an underestimate of at most one logger period plus the harness poll), and
+    time_to_goal_source says so."""
     times = [t for t, f in frames.items() if "robot" in f]
     m: dict = {"n_samples": len(times)}
     if len(times) < 2:
@@ -58,6 +63,9 @@ def compute(frames: dict[float, dict[str, tuple[float, float]]], decisions: list
     # Time to goal and path length (up to reaching the goal, or the whole run).
     t_start = times[0]
     t_goal = next((t for t in times if frames[t]["robot"][0] >= goal_x - GOAL_TOLERANCE_M), None)
+    source = "trajectory" if t_goal is not None else None
+    if t_goal is None and nav2_success:
+        t_goal, source = times[-1], "nav2_last_sample"
     end = t_goal if t_goal is not None else times[-1]
     path = 0.0
     prev = None
@@ -70,6 +78,8 @@ def compute(frames: dict[float, dict[str, tuple[float, float]]], decisions: list
         prev = (x, y)
     m["reached_goal_x"] = t_goal is not None
     m["time_to_goal_s"] = round(t_goal - t_start, 3) if t_goal is not None else None
+    m["time_to_goal_source"] = source
+    m["last_robot_x"] = round(frames[times[-1]]["robot"][0], 3)
     m["path_length_m"] = round(path, 3)
     m["duration_s"] = round(times[-1] - t_start, 3)
     max_abs_y = max(abs(frames[t]["robot"][1]) for t in times if t <= end)
@@ -118,9 +128,16 @@ def main() -> None:
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--goal-x", type=float, required=True)
     ap.add_argument("--outcome", default=None, help="success | failed | timeout | crash (from Nav2's log)")
+    ap.add_argument("--reason", default=None, help="goal_area | nav2 | ... (run.json reason); read from run.json if omitted")
     args = ap.parse_args()
+    rj = args.run_dir / "run.json"
+    if rj.exists():  # recomputing an old run: take outcome and reason from its run.json
+        r = json.loads(rj.read_text())
+        args.outcome = args.outcome or r.get("outcome")
+        args.reason = args.reason or r.get("reason")
     traj = args.run_dir / "trajectory.csv"
-    m = compute(load_trajectory(traj), load_decisions(args.run_dir / "decisions.jsonl"), args.goal_x) \
+    m = compute(load_trajectory(traj), load_decisions(args.run_dir / "decisions.jsonl"), args.goal_x,
+                nav2_success=(args.outcome == "success" and args.reason == "nav2")) \
         if traj.exists() else {"error": "no trajectory.csv"}
     m["outcome"] = args.outcome
     (args.run_dir / "metrics.json").write_text(json.dumps(m, indent=2) + "\n")
