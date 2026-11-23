@@ -28,3 +28,8 @@ __pycache__/
 .idea/
 .DS_Store
 human_ref/derived/*.csv
+
+# Generated: analysis output, hand-check sheets, HuNavSim world written at launch
+analysis/out/
+human_ref/derived/handcheck_*.png
+sim/worlds/generatedWorld.sdf
