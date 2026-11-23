@@ -163,6 +163,9 @@ def compare(runs):
     rows = []
     conds = sorted({r["condition"] for r in runs} - {"B1"})
     tests = [({"condition": c}, {"condition": "B1"}, ("drive", "scenario"), f"{c} - B1") for c in conds]
+    # H2 ladder: each SLM stage against the one before it (A1 - A0, A2 - A1, ...).
+    stages = sorted(c for c in conds if c.startswith("A"))
+    tests += [({"condition": b}, {"condition": a}, ("drive", "scenario"), f"{b} - {a}") for a, b in zip(stages, stages[1:])]
     if {"holo", "diff"} <= {r["drive"] for r in runs}:
         tests += [({"drive": "holo", "condition": c}, {"drive": "diff", "condition": c}, ("scenario",),
                    f"holo - diff ({c})") for c in sorted({r["condition"] for r in runs})]
@@ -351,7 +354,7 @@ def main(argv=None) -> int:
               f"  min_dist={s['min_distance_m_mean']}  personal_s={s['time_in_personal_s_mean']}"
               f"  goal_s={s['time_to_goal_s_mean']}  wall={s['min_wall_clearance_m_mean']}")
     for c in comps:
-        if c["metric"] in ("min_distance_m", "time_in_personal_s", "time_to_goal_s", "enc_clearance_mean_m"):
+        if c["metric"] in ("min_distance_m", "time_to_goal_s", "enc_clearance_mean_m"):
             where = " ".join(str(c.get(k)) for k in ("drive", "scenario") if c.get(k))
             print(f"  {c['comparison']:18s} {where:8s} {c['metric']:22s} diff={c['mean_diff']:+.3f}"
                   f" [{c['ci95_low']:+.3f}, {c['ci95_high']:+.3f}] p={c['wilcoxon_p']:.3f} n={c['n_pairs']}")
