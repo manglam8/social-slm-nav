@@ -44,6 +44,9 @@ stop_all() {
   # Leftovers seen before (T1.6b notes): the /clock bridge and Gazebo can outlive Ctrl+C.
   pkill -f parameter_bridge 2>/dev/null; pkill -f "ign gazebo" 2>/dev/null; pkill -f "gz sim" 2>/dev/null
   pkill -f a0_node 2>/dev/null; pkill -f run_logger 2>/dev/null; pkill -f hunav_agent_manager 2>/dev/null
+  # Nav2 servers left over from the previous run keep the same node names, and the next
+  # bring-up can then hang in "Configuring controller_server" (seen twice on Nov 22).
+  pkill -f -E "controller_server|planner_server|bt_navigator|behavior_server|smoother_server|waypoint_follower|velocity_smoother|lifecycle_manager|map_server" 2>/dev/null
   sleep 2
 }
 finish() {  # finish <outcome> [reason]
@@ -63,7 +66,7 @@ PY
 }
 trap 'finish crash interrupted' INT TERM
 T_START=$(date +%s)
-pgrep -af "ign gazebo|gz sim|parameter_bridge|a0_node" > /dev/null && { log "processes from an earlier run are still alive; cleaning up"; stop_all; }
+pgrep -af "ign gazebo|gz sim|parameter_bridge|a0_node|controller_server|bt_navigator" > /dev/null && { log "processes from an earlier run are still alive; cleaning up"; stop_all; }
 
 # 1. Scenario file for this seed, then the simulation.
 python3 "$REPO/sim/make_scenario.py" "$SCEN" "$SEED" > "$OUT/scenario.yaml" || finish crash "make_scenario failed"
