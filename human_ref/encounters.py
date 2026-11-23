@@ -64,11 +64,14 @@ ENCOUNTER_RADIUS_M = 3.0   # the two come at least this close
 HALF_WINDOW_S = 2.0        # measures over +/- this around closest approach
 SAME_DEG, OPPOSITE_DEG = 45.0, 135.0
 MIN_EGO_SPEED = 0.3        # m/s at closest approach; standing people do not "pass"
+MIN_OTHER_SPEED = 0.15     # m/s net over the window; passing someone who stands still is not an overtaking or head-on encounter
+                           # (hand check, Nov 23: 14 of 30 same-direction samples had a standing other).
+                           # Below the simulated walkers' 0.225-0.275 m/s (S1), above standing noise.
 THIRD_RADIUS_M = 1.5       # drop the encounter if anyone else is this close to ego at closest approach
 
 
-def find_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
-    """Return EncounterMeasures if ego passes other, else None.
+def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
+    """Return (None, EncounterMeasures) if ego passes other, else (reason, None).
 
     ego, other: (T, 3) arrays (t, x, y) on the SAME timestamps. third_xy: (N, 2) positions of
     everyone else at the time of closest approach (optional; computed by the caller).
@@ -77,26 +80,36 @@ def find_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | No
     walk together, or never get past each other, are not encounters.
     """
     if len(ego) < 3:
-        return None
+        return "short track", None
     d = np.linalg.norm(ego[:, 1:3] - other[:, 1:3], axis=1)
     k = int(np.argmin(d))
     if d[k] > ENCOUNTER_RADIUS_M:
-        return None
+        return "farther than ENCOUNTER_RADIUS_M", None
     t0 = ego[k, 0]
     if ego[0, 0] > t0 - HALF_WINDOW_S + 1e-6 or ego[-1, 0] < t0 + HALF_WINDOW_S - 1e-6:
-        return None  # window not fully observed
+        return "window not fully observed", None  # window not fully observed
     win = (ego[:, 0] >= t0 - HALF_WINDOW_S - 1e-6) & (ego[:, 0] <= t0 + HALF_WINDOW_S + 1e-6)
     ve = _velocity(ego)
     if np.linalg.norm(ve[k]) < MIN_EGO_SPEED:
-        return None
+        return "ego slower than MIN_EGO_SPEED", None
+    ew, ow = ego[win], other[win]
+    if np.linalg.norm(ew[-1, 1:3] - ew[0, 1:3]) / max(ew[-1, 0] - ew[0, 0], 1e-9) < MIN_EGO_SPEED:
+        return "ego net speed below MIN_EGO_SPEED", None  # same net-displacement test for ego
+    if np.linalg.norm(ow[-1, 1:3] - ow[0, 1:3]) / max(ow[-1, 0] - ow[0, 0], 1e-9) < MIN_OTHER_SPEED:
+        return "other net speed below MIN_OTHER_SPEED", None  # net displacement over the window: jittery standing tracks have noisy instant speeds
     heading = ve[k] / np.linalg.norm(ve[k])
     lon = (other[win, 1:3] - ego[win, 1:3]) @ heading
     if not (lon[0] > 0 > lon[-1]):
-        return None
+        return "no pass within the window", None
     if third_xy is not None and len(third_xy):
         if np.min(np.linalg.norm(third_xy - ego[k, 1:3], axis=1)) < THIRD_RADIUS_M:
-            return None
+            return "third person within THIRD_RADIUS_M", None
     kind = classify(ego[win], other[win], SAME_DEG, OPPOSITE_DEG)
     if kind is None:
-        return None
-    return measure(ego, other, kind, HALF_WINDOW_S)
+        return "neither same nor opposite direction", None
+    return None, measure(ego, other, kind, HALF_WINDOW_S)
+
+
+def find_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
+    """EncounterMeasures if ego passes other (rules in check_encounter), else None."""
+    return check_encounter(ego, other, third_xy)[1]

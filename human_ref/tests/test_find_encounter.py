@@ -45,3 +45,9 @@ def test_third_person_close_drops_it():
 def test_window_must_be_observed():
     ego, other = track(0.0, 1.0, 0.0, n=45), track(4.0, -1.0, 0.8, n=45)  # closest at 2.0 s, track ends 4.4 s
     assert find_encounter(ego[:30], other[:30]) is None                 # ends 2.9 s: window cut
+
+
+def test_standing_other_is_not_an_encounter():
+    ego = track(0.0, 1.0, 0.0)
+    assert find_encounter(ego, track(4.0, 0.0, 0.8)) is None        # standing person
+    assert find_encounter(ego, track(2.0, 0.2, 0.8)) is not None    # slow walker (like S1's 0.25 m/s)

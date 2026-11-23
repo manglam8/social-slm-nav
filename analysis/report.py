@@ -33,7 +33,9 @@ REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "human_ref"))
 import stats  # noqa: E402
-from encounters import find_encounter  # noqa: E402
+from encounters import check_encounter  # noqa: E402
+
+REJECTED = defaultdict(lambda: defaultdict(int))  # (drive, scenario, condition) -> reason -> count
 
 # Encounter rule: human_ref/encounters.find_encounter, shared with ETH/UCY (DECISIONS.md, T2.5).
 
@@ -64,7 +66,7 @@ def load_tracks(path: Path) -> dict[str, np.ndarray]:
     return {e: np.array(v) for e, v in rows.items()}
 
 
-def robot_encounters(tracks: dict[str, np.ndarray], goal_x: float) -> list[dict]:
+def robot_encounters(tracks: dict[str, np.ndarray], goal_x: float, key=None) -> list[dict]:
     """Robot as ego, each person as other: the SAME rule as for ETH/UCY pedestrians
     (encounters.find_encounter: an actual pass, window fully observed, nobody else within
     THIRD_RADIUS_M). goal_x is kept for the call signature; the whole logged track is used."""
@@ -81,8 +83,10 @@ def robot_encounters(tracks: dict[str, np.ndarray], goal_x: float) -> list[dict]
         d = np.linalg.norm(ego[:, 1:3] - other[:, 1:3], axis=1)
         k = int(np.argmin(d))
         third = [t[np.argmin(np.abs(t[:, 0] - ego[k, 0])), 1:3] for n, t in people.items() if n != name]
-        m = find_encounter(ego, other, np.array(third).reshape(-1, 2))
+        reason, m = check_encounter(ego, other, np.array(third).reshape(-1, 2))
         if m is None:
+            if key is not None:
+                REJECTED[key][reason] += 1
             continue
         out.append({"person": name, "kind": m.kind, "passed_right": m.passed_right,
                     "clearance_m": m.clearance_m, "speed_change": m.speed_change,
@@ -106,7 +110,7 @@ def build(root: Path, min_seed: int, drives: list[str] | None):
             for side in ("LEFT", "RIGHT", "STRAIGHT"):
                 row[f"dec_{side}"] = (m.get("decision_counts") or {}).get(side)
             goal_x = (rj.get("goal") or [18.0])[0]
-            enc = robot_encounters(load_tracks(d / "trajectory.csv"), goal_x) if (d / "trajectory.csv").exists() else []
+            enc = robot_encounters(load_tracks(d / "trajectory.csv"), goal_x, (drive, scen, cond)) if (d / "trajectory.csv").exists() else []
             for e in enc:
                 encounters.append({**{k: row[k] for k in ("drive", "condition", "scenario", "phase", "seed")}, **e})
             row["n_encounters"] = len(enc)
@@ -351,6 +355,8 @@ def main(argv=None) -> int:
             where = " ".join(str(c.get(k)) for k in ("drive", "scenario") if c.get(k))
             print(f"  {c['comparison']:18s} {where:8s} {c['metric']:22s} diff={c['mean_diff']:+.3f}"
                   f" [{c['ci95_low']:+.3f}, {c['ci95_high']:+.3f}] p={c['wilcoxon_p']:.3f} n={c['n_pairs']}")
+    for key, reasons in sorted(REJECTED.items()):
+        print(f"  not counted as encounters {' '.join(key)}: " + ", ".join(f"{r} {n}" for r, n in sorted(reasons.items())))
     for h in h1_rows:
         if h["human_ref"] == "all":
             print(f"  H1 {h['drive']:4s} {h['scenario']} {h['condition']:3s} kept right {h['robot_kept_right']} vs humans "
