@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # T1.5: one command per scenario.   bash sim/launch_corridor.sh S1   |   bash sim/launch_corridor.sh S2
+# Optional second argument: an absolute path to a scenario file (seeded runs, tools/run_one.sh).
+# The launch file joins it onto its scenarios folder, and an absolute path replaces that folder.
 set -eo pipefail
 SCEN=$(echo "${1:-S1}" | tr 'A-Z' 'a-z')
 case "$SCEN" in s1|s2) ;; *) echo "usage: $0 S1|S2"; exit 1 ;; esac
@@ -12,5 +14,5 @@ BRIDGE=$!
 trap 'kill $BRIDGE 2>/dev/null || true' EXIT
 
 ros2 launch hunav_gazebo_fortress_wrapper simulation_fortress.launch.py \
-  environment_name:=corridor configuration_file:=corridor_${SCEN}.yaml \
+  environment_name:=corridor configuration_file:="${2:-corridor_${SCEN}.yaml}" \
   robot_name:=robot ignore_models:="ground_plane overhead_camera overhead corridor_walls sun sunVisual"

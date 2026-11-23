@@ -1,0 +1,26 @@
+# Running experiments (T1.10, T2.1, T2.4, T3.4)
+
+One run, unattended:
+
+    bash tools/run_one.sh B1 S1 101        # or A0; A* conditions read configs/<cond>.yaml
+
+It generates the seeded scenario (`sim/make_scenario.py`), starts the corridor, waits for `/people`,
+starts Nav2 (`scripts/b1_bringup.sh`, the same for every condition), starts the logger
+(`ros2 run run_harness run_logger`), then the condition: B1 sends the goal; A* starts the decision node.
+It waits for Nav2's `Goal succeeded` or `Goal failed` (or `TIMEOUT_S`, default 300 s wall),
+stops everything, and computes `metrics.json` (`analysis/run_metrics.py`).
+
+Output: `runs/<cond>/<scenario>/1/<seed>/` with `run.json` (outcome, wall time, git commit),
+`metrics.json`, `trajectory.csv` (10 Hz simulation time), `decisions.jsonl`, `scenario.yaml` and logs.
+
+Many runs (skips finished ones, retries a crash once, lists repeat crashes in `runs/failed_runs.csv`):
+
+    bash tools/run_batch.sh runlists/smoke.txt
+    bash tools/run_batch.sh runlists/presentation.txt
+
+Before A* runs: the ccfr11 tunnel must answer `curl -s http://127.0.0.1:11435/api/version`.
+Options: `HEADLESS=1` closes the Gazebo window after start-up (saves CPU); `TIMEOUT_S`, `GOAL_X`, `GOAL_Y`.
+The lab VM logs out every 2 hours: split long lists, or rerun the same list; finished runs are skipped.
+
+Outcomes: `success`, `failed` (Nav2 aborted) and `timeout` are results. `crash` is infrastructure
+(simulation, Nav2 or Ollama did not start) and is never analysed.

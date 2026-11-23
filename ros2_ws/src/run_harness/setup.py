@@ -17,5 +17,5 @@ setup(
     description="Run harness: world pause and resume, phase flag, logger, batch runner",
     license="TODO",
     tests_require=["pytest"],
-    entry_points={"console_scripts": []},
+    entry_points={"console_scripts": ["run_logger = run_harness.logger:main"]},
 )

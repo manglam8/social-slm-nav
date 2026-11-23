@@ -97,7 +97,7 @@ def gate(node_module, monkeypatch):
 def dispatch(gate):
     module, node, clock, pending = gate
     node._send = module.A0Node._send.__get__(node)
-    node.lookahead_m, node.offset_m = 3.0, 0.8
+    node.lookahead_m, node.offset_m, node.final_approach_m = 3.0, 0.8, 1.5
     node.nav = Mock()
     node.get_clock = Mock(return_value=NS(
         now=lambda: NS(nanoseconds=int(clock.now * 1e9), to_msg=lambda: "stamp")))

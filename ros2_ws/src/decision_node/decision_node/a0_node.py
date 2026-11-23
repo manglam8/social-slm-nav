@@ -28,7 +28,7 @@ from tf2_ros.transform_listener import TransformListener
 
 from decision_node.ollama_client import A0_SCHEMA, ask
 from decision_node.prompts import Person, a0_prompt, nearest
-from decision_node.waypoints import decision_to_waypoint
+from decision_node.waypoints import decision_to_waypoint, lane_change_allowed
 from run_harness.world_control import PausedWorld
 
 
@@ -56,6 +56,7 @@ class A0Node(Node):
         self.radius_m = p("radius_m", 10.0).value             # starting value
         self.lookahead_m = p("lookahead_m", 3.0).value        # starting value
         self.offset_m = p("offset_m", 0.8).value              # starting value
+        self.final_approach_m = p("final_approach_m", 1.5).value  # no lane change this close to the goal
         self.phase = p("phase", 1).value                      # 1 = pause world, 2 = moving
         self.world = p("world_name", "TODO_world_name").value
         self.goal_frame = p("goal_frame", "map").value
@@ -259,7 +260,10 @@ class A0Node(Node):
         if decision is not None:
             wx, wy, wyaw = decision_to_waypoint(
                 decision, x, y, yaw, self.lookahead_m, self.offset_m, x_max=self.goal_x)
-            positions.insert(0, (wx, wy))
+            if lane_change_allowed(wx, self.goal_x, self.final_approach_m):
+                positions.insert(0, (wx, wy))
+            else:
+                wyaw = 0.0  # near the goal: finish on the endpoint alone
         goal = NavigateThroughPoses.Goal()
         self._check_stopping()
         stamp = self.get_clock().now().to_msg()

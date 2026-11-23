@@ -10,6 +10,7 @@ from conftest import crowd, robot_tf
 @pytest.mark.parametrize("yaw", [0.0, math.pi / 2])
 def test_map_offset_and_rotation_drive_selection_and_dispatch(dispatch, yaw):
     module, node, clock, pending = dispatch
+    node.goal_x = 200.0  # far enough ahead that the lane change is allowed
     # Robot is far from the odom origin. Only map coordinates are supplied.
     node.tf_buffer.lookup_transform.return_value = robot_tf(100.0, 50.0, yaw)
     person = crowd()
