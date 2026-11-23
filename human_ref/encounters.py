@@ -105,14 +105,17 @@ def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | N
         return "ego net speed below MIN_EGO_SPEED", None  # same net-displacement test for ego
     if np.linalg.norm(ow[-1, 1:3] - ow[0, 1:3]) / max(ow[-1, 0] - ow[0, 0], 1e-9) < MIN_OTHER_SPEED:
         return "other net speed below MIN_OTHER_SPEED", None  # net displacement over the window: jittery standing tracks have noisy instant speeds
-    heading = _net_direction(ew)
-    lon = (other[win, 1:3] - ego[win, 1:3]) @ heading
+    # A pass: over the whole time both are observed, the other starts in front of ego and ends
+    # behind it, along ego's overall direction of travel. Judged over the whole overlap, not
+    # the +/- 2 s window, so a slow overtake (robot alongside a 0.25 m/s walker) still counts.
+    heading = _net_direction(ego)
+    lon = (other[:, 1:3] - ego[:, 1:3]) @ heading
     if not (lon[0] > 0 > lon[-1]):
-        return "no pass within the window", None
+        return "no pass over the overlap", None
     if third_xy is not None and len(third_xy):
         if np.min(np.linalg.norm(third_xy - ego[k, 1:3], axis=1)) < THIRD_RADIUS_M:
             return "third person within THIRD_RADIUS_M", None
-    kind = classify(ego[win], other[win], SAME_DEG, OPPOSITE_DEG)
+    kind = classify(ego, other, SAME_DEG, OPPOSITE_DEG)  # overall directions over the overlap
     if kind is None:
         return "neither same nor opposite direction", None
     return None, measure(ego, other, kind, HALF_WINDOW_S)
