@@ -33,13 +33,9 @@ REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "human_ref"))
 import stats  # noqa: E402
-from encounters import classify, measure  # noqa: E402
+from encounters import find_encounter  # noqa: E402
 
-# Encounter settings (DECISIONS.md, T2.6): a person counts as encountered if they come within
-# ENCOUNTER_RADIUS_M of the robot; measures use +/- HALF_WINDOW_S around closest approach.
-ENCOUNTER_RADIUS_M = 3.0
-HALF_WINDOW_S = 2.0
-SAME_DEG, OPPOSITE_DEG = 45.0, 135.0
+# Encounter rule: human_ref/encounters.find_encounter, shared with ETH/UCY (DECISIONS.md, T2.5).
 
 METRICS = ["time_to_goal_s", "path_length_m", "min_distance_m", "time_in_intimate_s",
            "time_in_personal_s", "time_in_social_s", "personal_zone_entries", "min_wall_clearance_m",
@@ -69,27 +65,28 @@ def load_tracks(path: Path) -> dict[str, np.ndarray]:
 
 
 def robot_encounters(tracks: dict[str, np.ndarray], goal_x: float) -> list[dict]:
-    """Robot as ego, each person as other, on shared timestamps before the goal area."""
+    """Robot as ego, each person as other: the SAME rule as for ETH/UCY pedestrians
+    (encounters.find_encounter: an actual pass, window fully observed, nobody else within
+    THIRD_RADIUS_M). goal_x is kept for the call signature; the whole logged track is used."""
     if "robot" not in tracks:
         return []
     robot = tracks["robot"]
-    robot = robot[robot[:, 1] < goal_x - 0.25]
+    people = {n: t for n, t in tracks.items() if n != "robot"}
     out = []
-    for name, person in tracks.items():
-        if name == "robot" or len(robot) < 5:
-            continue
+    for name, person in people.items():
         common, ri, pi = np.intersect1d(robot[:, 0], person[:, 0], return_indices=True)
         if len(common) < 5:
             continue
         ego, other = robot[ri], person[pi]
         d = np.linalg.norm(ego[:, 1:3] - other[:, 1:3], axis=1)
-        if d.min() > ENCOUNTER_RADIUS_M:
+        k = int(np.argmin(d))
+        third = [t[np.argmin(np.abs(t[:, 0] - ego[k, 0])), 1:3] for n, t in people.items() if n != name]
+        m = find_encounter(ego, other, np.array(third).reshape(-1, 2))
+        if m is None:
             continue
-        kind = classify(ego, other, SAME_DEG, OPPOSITE_DEG) or "other"
-        m = measure(ego, other, kind, HALF_WINDOW_S)
         out.append({"person": name, "kind": m.kind, "passed_right": m.passed_right,
                     "clearance_m": m.clearance_m, "speed_change": m.speed_change,
-                    "closest_m": float(d.min()), "t_closest": float(ego[int(np.argmin(d)), 0])})
+                    "closest_m": float(d[k]), "t_closest": float(ego[k, 0])})
     return out
 
 
@@ -317,6 +314,7 @@ def main(argv=None) -> int:
     ap.add_argument("--drive", nargs="*", default=None, help="holo and/or diff (default: all)")
     ap.add_argument("--min-seed", type=int, default=101, help="analyse only final seeds")
     ap.add_argument("--no-figures", action="store_true")
+    ap.add_argument("--human", type=Path, default=REPO / "human_ref" / "derived" / "encounters_human.csv")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -331,6 +329,16 @@ def main(argv=None) -> int:
     comps = compare(runs)
     write_csv(args.out / "comparisons.csv", comps)
     figs = [] if args.no_figures else figures(runs, encounters, args.out)
+    h1_rows = []
+    if args.human.exists() and encounters:
+        import h1
+        human = h1.load_human(args.human)
+        h1_rows = h1.compare(encounters, human)
+        write_csv(args.out / "h1.csv", h1_rows)
+        if not args.no_figures:
+            figs.append(h1.figure(encounters, human, args.out))
+    elif not args.human.exists():
+        print(f"(no human reference: {args.human} missing; run python3 human_ref/human_encounters.py)")
 
     crashes = [r for r in runs if r["outcome"] == "crash"]
     print(f"{len(runs)} runs ({len(crashes)} crashes, not analysed), {len(encounters)} encounters -> {args.out}")
@@ -343,6 +351,13 @@ def main(argv=None) -> int:
             where = " ".join(str(c.get(k)) for k in ("drive", "scenario") if c.get(k))
             print(f"  {c['comparison']:18s} {where:8s} {c['metric']:22s} diff={c['mean_diff']:+.3f}"
                   f" [{c['ci95_low']:+.3f}, {c['ci95_high']:+.3f}] p={c['wilcoxon_p']:.3f} n={c['n_pairs']}")
+    for h in h1_rows:
+        if h["human_ref"] == "all":
+            print(f"  H1 {h['drive']:4s} {h['scenario']} {h['condition']:3s} kept right {h['robot_kept_right']} vs humans "
+                  f"{h['human_kept_right']} | side gap {h['side_gap']:+.3f} {h['side_gap_ci']} | W clearance "
+                  f"{h['w_clearance']:.3f} {h['w_clearance_ci']}"
+                  + (f" | vs B1: |side gap| {h['side_gap_vs_B1']:+.3f} {h['side_gap_vs_B1_ci']}, W clearance "
+                     f"{h['w_clearance_vs_B1']:+.3f} {h['w_clearance_vs_B1_ci']}" if "side_gap_vs_B1" in h else ""))
     if figs:
         print("  figures:", ", ".join(figs))
     return 0

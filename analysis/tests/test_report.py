@@ -38,7 +38,16 @@ def test_end_to_end(tmp_path):
     make_run(runs, "holo", "B1", "S1", 1, side=0.8)                  # tuning seed: must be ignored
     make_run(runs, "holo", "A0", "S1", 104, side=0.8, outcome="crash")
     out = tmp_path / "out"
-    assert report.main(["--runs", str(runs), "--out", str(out)]) == 0
+    human = tmp_path / "encounters_human.csv"
+    rows = ["scene,ego,other,kind,passed_right,clearance_m,speed_change,t_closest"]
+    for i in range(40):
+        rows.append(f"eth,{i},{i+100},{'same' if i % 2 else 'opposite'},{i % 3 == 0},{0.8 + 0.02 * i},0.0,1.0")
+    human.write_text("\n".join(rows) + "\n")
+    assert report.main(["--runs", str(runs), "--out", str(out), "--human", str(human)]) == 0
+    h1rows = list(csv.DictReader(open(out / "h1.csv")))
+    assert {r["condition"] for r in h1rows} == {"B1", "A0"}
+    assert all(r["side_gap_vs_B1_ci"].startswith("[") for r in h1rows if r["condition"] == "A0")
+    assert (out / "fig_h1_vs_humans.png").stat().st_size > 1000
 
     table = list(csv.DictReader(open(out / "runs_table.csv")))
     assert len(table) == 25 and all(int(r["seed"]) >= 101 for r in table)

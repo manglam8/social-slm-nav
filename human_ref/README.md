@@ -43,3 +43,14 @@ ETH's 15 fps follows from 0.4 s per annotation and 6 frames per annotation. obsm
 Metres come from the dataset authors' homographies; absolute scale cannot be checked here beyond walking speeds.
 Univ has one gap (one person is missing one sample). Its median speed is lower than the other scenes; T2.5's standing-person filter matters most there.
 Not used: students001 and zara03 (4-column files with no frame-rate info), students003.txt (disagrees with obsmat after a best-fit affine transform), biwi_eth_10fps.txt (displacement per step does not match info.txt timing).
+
+## Encounters (T2.5)
+
+    python3 human_ref/human_encounters.py --handcheck
+
+Writes `derived/encounters_human.csv` (git-ignored) and two hand-check sheets, `derived/handcheck_same.png` and
+`derived/handcheck_opposite.png` (30 random encounters each). The rule is `encounters.find_encounter`, shared with
+the robot analysis. Zara01, Zara02 and Univ are mirrored in the source data; `human_encounters.py` negates their y
+(evidence in DECISIONS.md, T2.5). `python3 analysis/report.py` then adds `h1.csv` and `fig_h1_vs_humans.png`.
+
+First extraction (Nov 22): 349 encounters, 101 same direction and 248 head-on.

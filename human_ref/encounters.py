@@ -55,3 +55,48 @@ def measure(ego: np.ndarray, other: np.ndarray, kind: str, half_window_s: float)
     clearance = abs(cross)
     speeds = np.linalg.norm(ve[win], axis=1)
     return EncounterMeasures(kind, bool(cross > 0), float(clearance), float(speeds[-1] - speeds[0]))
+
+
+# ---------------------------------------------------------------- encounter extraction (T2.5, T2.6)
+# One rule for humans and robot (DECISIONS.md, T2.5, Nov 22). Starting values, set before any
+# human result was looked at.
+ENCOUNTER_RADIUS_M = 3.0   # the two come at least this close
+HALF_WINDOW_S = 2.0        # measures over +/- this around closest approach
+SAME_DEG, OPPOSITE_DEG = 45.0, 135.0
+MIN_EGO_SPEED = 0.3        # m/s at closest approach; standing people do not "pass"
+THIRD_RADIUS_M = 1.5       # drop the encounter if anyone else is this close to ego at closest approach
+
+
+def find_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
+    """Return EncounterMeasures if ego passes other, else None.
+
+    ego, other: (T, 3) arrays (t, x, y) on the SAME timestamps. third_xy: (N, 2) positions of
+    everyone else at the time of closest approach (optional; computed by the caller).
+    "Passes" means the other goes from in front of ego to behind it (along ego's heading at
+    closest approach) within the window: overtaking, or meeting someone head-on. Pairs that
+    walk together, or never get past each other, are not encounters.
+    """
+    if len(ego) < 3:
+        return None
+    d = np.linalg.norm(ego[:, 1:3] - other[:, 1:3], axis=1)
+    k = int(np.argmin(d))
+    if d[k] > ENCOUNTER_RADIUS_M:
+        return None
+    t0 = ego[k, 0]
+    if ego[0, 0] > t0 - HALF_WINDOW_S + 1e-6 or ego[-1, 0] < t0 + HALF_WINDOW_S - 1e-6:
+        return None  # window not fully observed
+    win = (ego[:, 0] >= t0 - HALF_WINDOW_S - 1e-6) & (ego[:, 0] <= t0 + HALF_WINDOW_S + 1e-6)
+    ve = _velocity(ego)
+    if np.linalg.norm(ve[k]) < MIN_EGO_SPEED:
+        return None
+    heading = ve[k] / np.linalg.norm(ve[k])
+    lon = (other[win, 1:3] - ego[win, 1:3]) @ heading
+    if not (lon[0] > 0 > lon[-1]):
+        return None
+    if third_xy is not None and len(third_xy):
+        if np.min(np.linalg.norm(third_xy - ego[k, 1:3], axis=1)) < THIRD_RADIUS_M:
+            return None
+    kind = classify(ego[win], other[win], SAME_DEG, OPPOSITE_DEG)
+    if kind is None:
+        return None
+    return measure(ego, other, kind, HALF_WINDOW_S)

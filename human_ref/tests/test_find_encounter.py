@@ -1,0 +1,47 @@
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from encounters import find_encounter  # noqa: E402
+
+
+def track(x0, vx, y, n=81, dt=0.1):
+    t = np.arange(n) * dt
+    return np.c_[t, x0 + vx * t, np.full(n, y)]
+
+
+def test_head_on_pass_kept_right():
+    ego = track(0.0, 1.0, 0.0)            # walks +x
+    other = track(8.0, -1.0, 0.8)         # comes toward ego, on ego's left (+y)
+    m = find_encounter(ego, other)
+    assert m is not None and m.kind == "opposite"
+    assert m.passed_right                 # other on ego's left => ego kept right
+    assert abs(m.clearance_m - 0.8) < 1e-6
+
+
+def test_overtaking_on_the_left():
+    ego = track(0.0, 1.0, 0.0)
+    other = track(2.0, 0.5, -0.7)         # slower, ahead, on ego's right
+    m = find_encounter(ego, other)
+    assert m is not None and m.kind == "same" and not m.passed_right
+
+
+def test_walking_together_is_not_an_encounter():
+    assert find_encounter(track(0.0, 1.0, 0.0), track(0.5, 1.0, 0.6)) is None
+
+
+def test_too_far_apart():
+    assert find_encounter(track(0.0, 1.0, 0.0), track(8.0, -1.0, 3.5)) is None
+
+
+def test_third_person_close_drops_it():
+    ego, other = track(0.0, 1.0, 0.0), track(8.0, -1.0, 0.8)
+    assert find_encounter(ego, other, np.array([[4.0, -1.0]])) is None   # 1.0 m from ego at closest
+    assert find_encounter(ego, other, np.array([[4.0, -2.0]])) is not None
+
+
+def test_window_must_be_observed():
+    ego, other = track(0.0, 1.0, 0.0, n=45), track(4.0, -1.0, 0.8, n=45)  # closest at 2.0 s, track ends 4.4 s
+    assert find_encounter(ego[:30], other[:30]) is None                 # ends 2.9 s: window cut
