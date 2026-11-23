@@ -53,7 +53,7 @@ def lifecycle_worker(gate, monkeypatch):
     monkeypatch.setattr(module, "threading", NS(
         Thread=make_worker, current_thread=threading.current_thread))
     node._send = module.A0Node._send.__get__(node)
-    node.lookahead_m, node.offset_m = 3.0, 0.8
+    node.lookahead_m, node.offset_m, node.final_approach_m = 3.0, 0.8, 1.5
     node.get_clock = Mock(return_value=NS(
         now=lambda: NS(nanoseconds=10_000_000_000, to_msg=lambda: "stamp")))
     node.nav = Mock()

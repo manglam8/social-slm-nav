@@ -174,6 +174,7 @@ def test_inputs_without_target_do_not_infer_or_dispatch(gate, phase, state):
 def test_inference_dispatches_waypoint_then_endpoint(dispatch, phase, decision, side, yaw):
     module, node, clock, pending = dispatch
     node.phase = phase
+    node.goal_x = 40.0  # far enough ahead that the lane change is allowed
     original = module.ask.side_effect
 
     def infer(*args, **kwargs):

@@ -6,6 +6,7 @@ a0_decision_node:
     radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
     lookahead_m: 3.0         # starting value
     offset_m: 0.8            # starting value
+    final_approach_m: 1.5    # no lane-change waypoint within this distance of goal_x (DECISIONS.md)
     phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
     world_name: "corridor"   # T1.5: /world/corridor/control
     people_topic: "/people"

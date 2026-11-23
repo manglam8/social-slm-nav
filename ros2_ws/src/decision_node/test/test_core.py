@@ -4,7 +4,7 @@ import math
 from decision_node.features import closest_approach, speed_trend
 from decision_node.ollama_client import A0_SCHEMA, A3_SCHEMA, validate
 from decision_node.prompts import Person, a0_prompt, nearest
-from decision_node.waypoints import decision_to_waypoint
+from decision_node.waypoints import decision_to_waypoint, lane_change_allowed
 
 
 def test_closest_approach_head_on_offset():
@@ -66,3 +66,10 @@ def test_waypoint_ignores_heading_and_stays_in_lanes():
 def test_waypoint_capped_at_goal():
     wx, wy, _ = decision_to_waypoint("RIGHT", 16.5, 0.0, 0.0, 3.0, 0.8, x_max=18.0)
     assert (wx, wy) == (18.0, -0.8)
+
+
+def test_no_lane_change_near_goal():
+    assert lane_change_allowed(10.0, 18.0, 1.5)
+    assert lane_change_allowed(16.5, 18.0, 1.5)
+    assert not lane_change_allowed(17.0, 18.0, 1.5)
+    assert not lane_change_allowed(18.0, 18.0, 1.5)  # the Nov 22 case: waypoint capped at the goal

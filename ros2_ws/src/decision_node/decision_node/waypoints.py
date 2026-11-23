@@ -28,3 +28,11 @@ def decision_to_waypoint(decision: str, x: float, y: float, yaw: float,
     else:
         wy = lane_y if lane_y is not None else y
     return wx, wy, 0.0
+
+
+def lane_change_allowed(wx: float, goal_x: float, final_approach_m: float) -> bool:
+    """False when the waypoint is too close to the goal for the robot to return to the goal's
+    y afterwards. A differential-drive robot cannot slide sideways: on Nov 22 (A0 S1 seed 1) a
+    late RIGHT waypoint at (18, -0.8) left the robot beside the goal, and Nav2 took about 160 s
+    of wall time to settle on (18, 0)."""
+    return goal_x - wx >= final_approach_m
