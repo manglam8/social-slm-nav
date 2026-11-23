@@ -40,15 +40,13 @@ def test_node_uses_a1_prompt_and_robot_velocity(dispatch):
     node._on_people(person)
     node.tf_buffer.lookup_transform.return_value = robot_tf(0.0, 0.0, 0.0)
     clock.now = 10.0
-    node._tick()                               # first tick: robot velocity unknown -> 0
-    first = pending.pop()["args"][0]
-    node.busy = False
+    node._tick()                               # first tick: robot velocity unknown -> no decision yet
+    assert pending == [] and not node.busy
     node.tf_buffer.lookup_transform.return_value = robot_tf(1.0, 0.0, 0.0)
     clock.now = 12.0                           # moved 1 m in 2 s: 0.5 m/s forward
     node._tick()
     second = pending.pop()["args"][0]
-    assert first.endswith(QUESTION) and second.endswith(QUESTION)
-    assert "pass 0.0 m apart in 5.0 s" in first      # 5 m, closing at 1 m/s
+    assert second.endswith(QUESTION)
     assert "pass 0.0 m apart in 2.7 s" in second     # 4 m, closing at 1.5 m/s
     assert node._speeds[0] == [1.0, 1.0]
 
@@ -72,3 +70,10 @@ def test_capped_prediction_is_worded_as_still_apart():
     p = Person(0, 7.9, 0.5, 0.6, 0.0)
     assert "you are still 7.5 m apart in 10.0 s" in a1_prompt(p, 7.5, 10.0, "steady", None)
     assert "you pass 0.4 m apart in 3.0 s" in a1_prompt(p, 0.4, 3.0, "steady", None)
+
+
+def test_moving_apart_is_worded_as_moving_apart():
+    # Nov 22 A1 S1 seed 1, first decision: "you pass 5.5 m apart in 0.0 s".
+    p = Person(0, 5.5, 0.0, 0.3, 0.0)
+    text = a1_prompt(p, 5.5, 0.0, "steady", None)
+    assert "you move apart; you are 5.5 m apart now" in text and "in 0.0 s" not in text

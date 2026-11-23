@@ -164,6 +164,8 @@ class A0Node(Node):
                 return
             target = nearest(self._robot_frame(pose, people), self.radius_m)
             a1_inputs = self._a1_update(pose, people, target) if self.prompt_stage == "A1" else None
+            if self.prompt_stage == "A1" and target is not None and a1_inputs is None:
+                return  # first tick: robot velocity not known yet; decide at the next tick
             if target is None:
                 with self._state_lock:
                     if self._goal_attempted:
@@ -202,8 +204,9 @@ class A0Node(Node):
         """
         x, y, yaw = pose
         now = self.get_clock().now().nanoseconds / 1e9
+        known = self._last_pose is not None and now - self._last_pose[0] > 1e-3
         vx = vy = 0.0
-        if self._last_pose is not None and now - self._last_pose[0] > 1e-3:
+        if known:
             dt = now - self._last_pose[0]
             mvx, mvy = (x - self._last_pose[1]) / dt, (y - self._last_pose[2]) / dt
             c, s = math.cos(-yaw), math.sin(-yaw)
@@ -211,7 +214,7 @@ class A0Node(Node):
         self._last_pose = (now, x, y)
         for pid, _px, _py, pvx, pvy in people:
             self._speeds[pid] = (self._speeds.get(pid, []) + [math.hypot(pvx, pvy)])[-3:]
-        if target is None:
+        if target is None or not known:  # no robot velocity on the first tick
             return None
         return a1_features(target.x, target.y, target.vx, target.vy, vx, vy,
                            self._speeds.get(target.pid, []))

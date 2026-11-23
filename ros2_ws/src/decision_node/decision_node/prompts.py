@@ -54,7 +54,10 @@ def a1_prompt(p: Person, closest_approach_m: float, time_to_closest_s: float,
               speed_trend: str, flow_side: Optional[str], horizon_s: float = 10.0) -> str:
     """A1: A0 plus computed features (T2.3)."""
     line = a0_prompt(p).rsplit(" You are", 1)[0]
-    if time_to_closest_s >= horizon_s:  # prediction cut off at the horizon (features.a1_features)
+    if time_to_closest_s <= 0.0:  # moving apart: the closest point is now
+        extra = (f" If nobody changes course you move apart; you are {closest_approach_m:.1f} m apart now. "
+                 f"Their speed is {speed_trend}.")
+    elif time_to_closest_s >= horizon_s:  # prediction cut off at the horizon (features.a1_features)
         extra = (f" If nobody changes course you are still {closest_approach_m:.1f} m apart "
                  f"in {time_to_closest_s:.1f} s. Their speed is {speed_trend}.")
     else:
