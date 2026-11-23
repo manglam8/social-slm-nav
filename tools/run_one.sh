@@ -52,7 +52,7 @@ stop_all() {
 finish() {  # finish <outcome> [reason]
   local outcome=$1 reason=${2:-} wall=$(( $(date +%s) - T_START ))
   stop_all
-  [ "$outcome" != crash ] && python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" > /dev/null 2>> "$OUT/run_one.log"
+  [ "$outcome" != crash ] && python3 "$REPO/analysis/run_metrics.py" "$OUT" --goal-x "$GOAL_X" --outcome "$outcome" --reason "$reason" > /dev/null 2>> "$OUT/run_one.log"
   python3 - "$OUT/run.json" <<PY
 import json, sys
 json.dump({"drive": "$DRIVE", "condition": "$COND", "scenario": "$SCEN", "phase": 1, "seed": $SEED,
