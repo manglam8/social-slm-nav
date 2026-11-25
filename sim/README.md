@@ -30,6 +30,7 @@ Needs HuNavSim built as in `docs/install.md` (T1.4) plus the wrapper patch below
     ln -sf ~/social-slm-nav/sim/worlds/corridor.sdf $W/worlds/corridor.sdf
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s1.yaml $W/scenarios/corridor_s1.yaml
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s2.yaml $W/scenarios/corridor_s2.yaml
+    ln -sf ~/social-slm-nav/sim/scenarios/corridor_s3.yaml $W/scenarios/corridor_s3.yaml  # only for a manual launch; run_one.sh passes the seeded file by path
     for f in ~/social-slm-nav/sim/behavior_trees/*.xml; do ln -sf $f $W/behavior_trees/$(basename $f); done
     cd ~/hunav_ws && source /opt/ros/humble/setup.bash && colcon build --symlink-install --packages-select hunav_gazebo_fortress_wrapper
 
@@ -40,6 +41,7 @@ Needs HuNavSim built as in `docs/install.md` (T1.4) plus the wrapper patch below
 - `worlds/corridor.sdf`: 20 m x 3.0 m corridor along +x (x: 0 to 20, y: -1.5 to 1.5), walls 2 m high, placeholder model "robot" at (1, 0) for T1.6 to replace under the same name. Segmented collision boxes on end walls prevent SFM point penetration. Overhead camera commented out in base SDF to preserve RTF on VM CPUs without GPU.
 - `scenarios/corridor_s1.yaml`: S1 agents start at x=5.0 and x=8.0 (+x), walking at 0.25 m/s with cyclic waypoints at x=4.5 and x=16.5 (`goal_radius: 1.2`).
 - `scenarios/corridor_s2.yaml`: S2 agents start at x=16.5 and x=14.0 (-x), walking at 0.5 m/s with cyclic waypoints at x=3.5 and x=16.5 (`goal_radius: 1.2`, heading `h: 0.0`).
+- `scenarios/corridor_s3.yaml` (Nov 24, "squeeze"): one walker at 0.25 m/s in the middle (x=6, +x) and two people side by side at y=+/-0.5 at 0.5 m/s (x=17, -x). They meet the robot around x=9-11, so it cannot keep 1.2 m to everyone.
 - `behavior_trees/corridor_s{1,2}__agent_{1,2}_bt.xml`: generated from the café agent tree with its goals replaced (HuNavSim loads `<yaml_base_name>__agent_<id>_bt.xml` from the wrapper's source folder).
 - `patches/hunav_gazebo_fortress_wrapper_v2.0.patch`: our fix to the wrapper (empty goal segfault fix).
 - `sim/hunav_env.sh`: sets required Gazebo Fortress plugin and resource paths.

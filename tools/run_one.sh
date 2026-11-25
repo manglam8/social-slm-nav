@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One complete run, unattended (T1.10 / T3.4 first version).
-#   bash tools/run_one.sh <B1|A0|A1|...> <S1|S2> <seed>
+#   bash tools/run_one.sh <B1|A0|A1|...> <S1|S2|S3> <seed>
 # Leaves runs/<cond>/<scenario>/1/<seed>/ with:
 #   scenario.yaml  run.json  metrics.json  trajectory.csv  decisions.jsonl  sim.log  nav.log  cond.log  logger.log
 # Environment (optional): TIMEOUT_S (wall seconds, default 300), GOAL_X (18.0), GOAL_Y (0.0),

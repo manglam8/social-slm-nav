@@ -28,7 +28,7 @@ def test_seed_zero_is_base_file():
 
 
 def test_jitter_within_ranges_and_inside_corridor():
-    for s in ("S1", "S2"):
+    for s in ("S1", "S2", "S3"):
         base = agents(ms.make(s, 0))
         for seed in range(1, 121):
             for b, a in zip(base, agents(ms.make(s, seed))):

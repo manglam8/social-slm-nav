@@ -1,0 +1,4 @@
+# one seed per condition, watch Gazebo
+B1 S3 101
+A0 S3 101
+A1 S3 101
