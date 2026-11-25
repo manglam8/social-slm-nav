@@ -31,6 +31,7 @@ Needs HuNavSim built as in `docs/install.md` (T1.4) plus the wrapper patch below
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s1.yaml $W/scenarios/corridor_s1.yaml
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s2.yaml $W/scenarios/corridor_s2.yaml
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s3.yaml $W/scenarios/corridor_s3.yaml  # only for a manual launch; run_one.sh passes the seeded file by path
+    # Each scenario also needs one behaviour tree per agent, behavior_trees/<scenario>__agent_<id>_bt.xml (the loop below links them all; rerun it after adding a scenario)
     for f in ~/social-slm-nav/sim/behavior_trees/*.xml; do ln -sf $f $W/behavior_trees/$(basename $f); done
     cd ~/hunav_ws && source /opt/ros/humble/setup.bash && colcon build --symlink-install --packages-select hunav_gazebo_fortress_wrapper
 
