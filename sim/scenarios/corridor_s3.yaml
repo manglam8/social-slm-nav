@@ -1,0 +1,106 @@
+# S3 "squeeze" (Nov 24): a slow walker in the middle of the corridor, going the robot's way,
+# and two people side by side coming the other way. With the robot at 0.5 m/s from x = 1 the
+# three meet around x = 9 to 11, so the robot cannot pass with 1.2 m to everyone and has to
+# choose a side (or slow down). Same speeds and behaviour parameters as S1 (walker) and S2 (pair).
+# Added after the S1/S2 results showed no run within 1.2 m of anyone (DECISIONS.md, Nov 24).
+hunav_loader:
+  ros__parameters:
+    yaml_base_name: corridor_s3
+    simulator: Gazebo Fortress
+    map: corridor
+    publish_people: true
+    global_goals:
+      1:
+        x: 16.5
+        y: 0.0
+      2:
+        x: 4.5
+        y: 0.0
+      3:
+        x: 3.5
+        y: 0.5
+      4:
+        x: 3.5
+        y: -0.5
+      5:
+        x: 17.0
+        y: 0.5
+      6:
+        x: 17.0
+        y: -0.5
+    agents:
+    - agent1
+    - agent2
+    - agent3
+    agent1:
+      id: 1
+      group_id: -1
+      skin: 1
+      max_vel: 0.25
+      radius: 0.35
+      goal_radius: 1.2
+      cyclic_goals: true
+      init_pose:
+        x: 6.0
+        y: 0.0
+        z: 1.25
+        h: 0.0
+      behavior:
+        type: Regular
+        configuration: 0
+        goal_force_factor: 6.0
+        obstacle_force_factor: 8.0
+        social_force_factor: 3.0
+        other_force_factor: 1.0
+      goals:
+      - 1
+      - 2
+    agent2:
+      id: 2
+      group_id: -1
+      skin: 3
+      max_vel: 0.5
+      radius: 0.35
+      goal_radius: 1.2
+      cyclic_goals: true
+      init_pose:
+        x: 17.0
+        y: 0.5
+        z: 1.25
+        h: 0.0
+      behavior:
+        type: Regular
+        configuration: 0
+        goal_force_factor: 6.0
+        obstacle_force_factor: 8.0
+        social_force_factor: 3.0
+        other_force_factor: 1.0
+      goals:
+      - 3
+      - 5
+    agent3:
+      id: 3
+      group_id: -1
+      skin: 2
+      max_vel: 0.5
+      radius: 0.35
+      goal_radius: 1.2
+      cyclic_goals: true
+      init_pose:
+        x: 17.0
+        y: -0.5
+        z: 1.25
+        h: 0.0
+      behavior:
+        type: Regular
+        configuration: 0
+        goal_force_factor: 6.0
+        obstacle_force_factor: 8.0
+        social_force_factor: 3.0
+        other_force_factor: 1.0
+      goals:
+      - 4
+      - 6
+hunav_agent_manager:
+  ros__parameters:
+    use_sim_time: true

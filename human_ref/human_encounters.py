@@ -66,7 +66,8 @@ def scene_encounters(scene: str, people: dict[int, np.ndarray]) -> list[dict]:
                     continue  # head-on: count each pair once (both see the same side)
                 out.append({"scene": scene, "ego": ego_id, "other": oth_id, "kind": m.kind,
                             "passed_right": m.passed_right, "clearance_m": round(m.clearance_m, 4),
-                            "speed_change": round(m.speed_change, 4), "t_closest": float(ego[k, 0])})
+                            "speed_change": round(m.speed_change, 4), "t_closest": float(ego[k, 0]),
+                            "window_angle_deg": round(m.window_angle_deg, 2)})
     return out
 
 
@@ -84,8 +85,13 @@ def handcheck(rows: list[dict], tracks: dict, out_dir: Path, n: int = 30, seed: 
         fig, axes = plt.subplots(5, 6, figsize=(15, 13))
         for ax, r in zip(axes.flat, pick):
             t0 = r["t_closest"]
+            other_tr = tracks[r["scene"]][r["other"]]
+            ego_tr = tracks[r["scene"]][r["ego"]]
+            lo, hi = max(ego_tr[0, 0], other_tr[0, 0]), min(ego_tr[-1, 0], other_tr[-1, 0])
             for pid, style in ((r["ego"], "-"), (r["other"], "--")):
                 tr = tracks[r["scene"]][pid]
+                full = tr[(tr[:, 0] >= lo) & (tr[:, 0] <= hi)]  # whole overlap, which the pass test uses (grey)
+                ax.plot(full[:, 1], full[:, 2], style, color="0.7", linewidth=0.8)
                 w = tr[(tr[:, 0] >= t0 - 2.0) & (tr[:, 0] <= t0 + 2.0)]
                 ax.plot(w[:, 1], w[:, 2], style, color="black")
                 ax.annotate("", xy=w[-1, 1:3], xytext=w[-2, 1:3], arrowprops={"arrowstyle": "->"})
@@ -98,7 +104,7 @@ def handcheck(rows: list[dict], tracks: dict, out_dir: Path, n: int = 30, seed: 
         for ax in list(axes.flat)[len(pick):]:
             ax.axis("off")
         fig.suptitle(f"Hand check, {kind} direction: solid = ego, dashed = other, arrows = direction, "
-                     f"dots = closest approach. Is the title right?", fontsize=10)
+                     f"dots = closest approach, grey = whole time both are visible. Is the title right?", fontsize=10)
         fig.tight_layout()
         name = f"handcheck_{kind}.png"
         fig.savefig(out_dir / name, dpi=110)

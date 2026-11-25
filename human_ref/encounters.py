@@ -18,6 +18,8 @@ class EncounterMeasures:
     passed_right: bool        # ego passed the other person on the ego's right-hand side
     clearance_m: float        # sideways distance at closest approach
     speed_change: float       # ego speed at end of window minus at start [m/s]
+    window_angle_deg: float = float("nan")  # angle between ego and other directions over the +/- window only
+                                             # (sensitivity check, not part of the rule; hand check reason 3)
 
 
 def _velocity(track: np.ndarray) -> np.ndarray:
@@ -65,7 +67,19 @@ def measure(ego: np.ndarray, other: np.ndarray, kind: str, half_window_s: float)
     cross = heading[0] * rel[1] - heading[1] * rel[0]
     clearance = abs(cross)
     speeds = np.linalg.norm(ve[win], axis=1)
-    return EncounterMeasures(kind, bool(cross > 0), float(clearance), float(speeds[-1] - speeds[0]))
+    vo = _net_direction(other[win])
+    w_ang = float(np.degrees(np.arccos(np.clip(np.dot(heading, vo), -1, 1)))) if vo.any() and heading.any() else float("nan")
+    return EncounterMeasures(kind, bool(cross > 0), float(clearance), float(speeds[-1] - speeds[0]), w_ang)
+
+
+def window_consistent(kind: str, window_angle_deg: float) -> bool:
+    """Sensitivity check (Nov 24): does the +/- 2 s window agree with the label from the whole
+    overlap? The hand-check panels show only the window, and a second checker marked most
+    wrong panels as "wrong type" (crossing or not parallel there). Not part of the encounter
+    rule; reported next to it."""
+    if window_angle_deg != window_angle_deg:  # NaN
+        return False
+    return window_angle_deg <= SAME_DEG if kind == "same" else window_angle_deg >= OPPOSITE_DEG
 
 
 # ---------------------------------------------------------------- encounter extraction (T2.5, T2.6)
@@ -79,6 +93,10 @@ MIN_OTHER_SPEED = 0.15     # m/s net over the window; passing someone who stands
                            # (hand check, Nov 23: 14 of 30 same-direction samples had a standing other).
                            # Below the simulated walkers' 0.225-0.275 m/s (S1), above standing noise.
 THIRD_RADIUS_M = 1.5       # drop the encounter if anyone else is this close to ego at closest approach
+PASS_MARGIN_M = 1.0        # a pass: the other starts at least this far in front of ego and ends at least this
+                           # far behind (along ego's overall direction). Nov 25, after two hand checks: with a
+                           # 0 m margin, 15 of 30 same-direction panels were people walking together whose
+                           # relative position drifted by 0.1-1.1 m; real passes in the sample drift 2.7 m or more.
 
 
 def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
@@ -110,8 +128,8 @@ def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | N
     # the +/- 2 s window, so a slow overtake (robot alongside a 0.25 m/s walker) still counts.
     heading = _net_direction(ego)
     lon = (other[:, 1:3] - ego[:, 1:3]) @ heading
-    if not (lon[0] > 0 > lon[-1]):
-        return "no pass over the overlap", None
+    if not (lon[0] >= PASS_MARGIN_M and lon[-1] <= -PASS_MARGIN_M):
+        return "no pass over the overlap (PASS_MARGIN_M)", None
     if third_xy is not None and len(third_xy):
         if np.min(np.linalg.norm(third_xy - ego[k, 1:3], axis=1)) < THIRD_RADIUS_M:
             return "third person within THIRD_RADIUS_M", None

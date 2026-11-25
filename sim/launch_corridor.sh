@@ -5,7 +5,7 @@
 # Robot: DRIVE=holo (default, T1.6c holonomic) or DRIVE=diff (T1.6b differential drive).
 set -eo pipefail
 SCEN=$(echo "${1:-S1}" | tr 'A-Z' 'a-z')
-case "$SCEN" in s1|s2) ;; *) echo "usage: $0 S1|S2"; exit 1 ;; esac
+case "$SCEN" in s1|s2|s3) ;; *) echo "usage: $0 S1|S2|S3"; exit 1 ;; esac
 source "$(dirname "$0")/hunav_env.sh"
 SIM="$(cd "$(dirname "$0")" && pwd)"
 case "${DRIVE:-holo}" in

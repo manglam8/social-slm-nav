@@ -89,7 +89,7 @@ def robot_encounters(tracks: dict[str, np.ndarray], goal_x: float, key=None) -> 
                 REJECTED[key][reason] += 1
             continue
         out.append({"person": name, "kind": m.kind, "passed_right": m.passed_right,
-                    "clearance_m": m.clearance_m, "speed_change": m.speed_change,
+                    "clearance_m": m.clearance_m, "speed_change": m.speed_change, "window_angle_deg": m.window_angle_deg,
                     "closest_m": float(d[k]), "t_closest": float(ego[k, 0])})
     return out
 
@@ -361,8 +361,9 @@ def main(argv=None) -> int:
     for key, reasons in sorted(REJECTED.items()):
         print(f"  not counted as encounters {' '.join(key)}: " + ", ".join(f"{r} {n}" for r, n in sorted(reasons.items())))
     for h in h1_rows:
-        if h["human_ref"] == "all":
-            print(f"  H1 {h['drive']:4s} {h['scenario']} {h['condition']:3s} kept right {h['robot_kept_right']} vs humans "
+        if h["human_ref"] in ("all", "all_window_consistent"):
+            tag = "" if h["human_ref"] == "all" else " [window-consistent only]"
+            print(f"  H1{tag} {h['drive']:4s} {h['scenario']} {h['condition']:3s} n={h['n_robot_enc']}/{h['n_human_enc']} kept right {h['robot_kept_right']} vs humans "
                   f"{h['human_kept_right']} | side gap {h['side_gap']:+.3f} {h['side_gap_ci']} | W clearance "
                   f"{h['w_clearance']:.3f} {h['w_clearance_ci']}"
                   + (f" | vs B1: |side gap| {h['side_gap_vs_B1']:+.3f} {h['side_gap_vs_B1_ci']}, W clearance "

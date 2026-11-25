@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seeded scenario files (T2.1, first version).
 
-Copies sim/scenarios/corridor_<s1|s2>.yaml and jitters each pedestrian's start and speed:
+Copies sim/scenarios/corridor_<s1|s2|s3>.yaml and jitters each pedestrian's start and speed:
   start x  +/- 0.5 m,   start y  +/- 0.15 m,   max_vel  x [0.9, 1.1]
 Everything else (goals, behaviour, robot start) is unchanged. The same scenario and seed
 always give a byte-identical file; seed 0 returns the base file's values unchanged.
@@ -24,8 +24,8 @@ JITTER_X, JITTER_Y, SPEED_RANGE = 0.5, 0.15, (0.9, 1.1)
 
 def make(scenario: str, seed: int) -> dict:
     s = scenario.lower()
-    if s not in ("s1", "s2"):
-        raise ValueError("scenario must be S1 or S2")
+    if s not in ("s1", "s2", "s3"):
+        raise ValueError("scenario must be S1, S2 or S3")
     data = yaml.safe_load((HERE / "scenarios" / f"corridor_{s}.yaml").read_text())
     if seed == 0:
         return data
