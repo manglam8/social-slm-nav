@@ -66,7 +66,8 @@ def scene_encounters(scene: str, people: dict[int, np.ndarray]) -> list[dict]:
                     continue  # head-on: count each pair once (both see the same side)
                 out.append({"scene": scene, "ego": ego_id, "other": oth_id, "kind": m.kind,
                             "passed_right": m.passed_right, "clearance_m": round(m.clearance_m, 4),
-                            "speed_change": round(m.speed_change, 4), "t_closest": float(ego[k, 0])})
+                            "speed_change": round(m.speed_change, 4), "t_closest": float(ego[k, 0]),
+                            "window_angle_deg": round(m.window_angle_deg, 2)})
     return out
 
 

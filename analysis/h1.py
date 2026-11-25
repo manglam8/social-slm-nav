@@ -21,18 +21,31 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
+import sys
+
 import numpy as np
 from scipy.stats import wasserstein_distance
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "human_ref"))
+from encounters import window_consistent  # noqa: E402  (same module report.py uses)
+
 KIND = {"S1": "same", "S2": "opposite"}
-REFERENCES = {"all": None, "zurich": {"eth", "hotel"}, "nicosia": {"zara01", "zara02", "univ"}}
+REFERENCES = {"all": None, "zurich": {"eth", "hotel"}, "nicosia": {"zara01", "zara02", "univ"},
+              # Sensitivity (Nov 24, after the second hand check): all scenes, but only encounters,
+              # human AND robot, whose +/- 2 s window also looks same / opposite (window_consistent).
+              "all_window_consistent": None}
 N_BOOT = 2000
 
 
 def load_human(path: Path) -> list[dict]:
     with open(path, newline="") as f:
         return [{**r, "passed_right": r["passed_right"] == "True", "clearance_m": float(r["clearance_m"]),
-                 "speed_change": float(r["speed_change"])} for r in csv.DictReader(f)]
+                 "speed_change": float(r["speed_change"]),
+                 "window_angle_deg": float(r.get("window_angle_deg") or "nan")} for r in csv.DictReader(f)]
+
+
+def _keep(e: dict, ref: str) -> bool:
+    return ref != "all_window_consistent" or window_consistent(e["kind"], float(e.get("window_angle_deg", float("nan"))))
 
 
 def _dist(robot_rows, human_rows):
@@ -53,9 +66,11 @@ def compare(robot_enc: list[dict], human: list[dict], seed: int = 0) -> list[dic
             groups[(e["drive"], e["scenario"])][e["condition"]].append(e)
     for (drive, scen), by_cond in sorted(groups.items()):
         seeds = sorted({int(e["seed"]) for rows in by_cond.values() for e in rows})
-        per_seed = {c: {s: [e for e in rows if int(e["seed"]) == s] for s in seeds} for c, rows in by_cond.items()}
         for ref, scenes in REFERENCES.items():
-            hum = [h for h in human if h["kind"] == KIND[scen] and (scenes is None or h["scene"] in scenes)]
+            per_seed = {c: {s: [e for e in rows if int(e["seed"]) == s and _keep(e, ref)] for s in seeds}
+                        for c, rows in by_cond.items()}
+            hum = [h for h in human if h["kind"] == KIND[scen] and (scenes is None or h["scene"] in scenes)
+                   and _keep(h, ref)]
             if not hum:
                 continue
             boot = defaultdict(list)

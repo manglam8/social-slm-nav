@@ -18,6 +18,8 @@ class EncounterMeasures:
     passed_right: bool        # ego passed the other person on the ego's right-hand side
     clearance_m: float        # sideways distance at closest approach
     speed_change: float       # ego speed at end of window minus at start [m/s]
+    window_angle_deg: float = float("nan")  # angle between ego and other directions over the +/- window only
+                                             # (sensitivity check, not part of the rule; hand check reason 3)
 
 
 def _velocity(track: np.ndarray) -> np.ndarray:
@@ -65,7 +67,19 @@ def measure(ego: np.ndarray, other: np.ndarray, kind: str, half_window_s: float)
     cross = heading[0] * rel[1] - heading[1] * rel[0]
     clearance = abs(cross)
     speeds = np.linalg.norm(ve[win], axis=1)
-    return EncounterMeasures(kind, bool(cross > 0), float(clearance), float(speeds[-1] - speeds[0]))
+    vo = _net_direction(other[win])
+    w_ang = float(np.degrees(np.arccos(np.clip(np.dot(heading, vo), -1, 1)))) if vo.any() and heading.any() else float("nan")
+    return EncounterMeasures(kind, bool(cross > 0), float(clearance), float(speeds[-1] - speeds[0]), w_ang)
+
+
+def window_consistent(kind: str, window_angle_deg: float) -> bool:
+    """Sensitivity check (Nov 24): does the +/- 2 s window agree with the label from the whole
+    overlap? The hand-check panels show only the window, and a second checker marked most
+    wrong panels as "wrong type" (crossing or not parallel there). Not part of the encounter
+    rule; reported next to it."""
+    if window_angle_deg != window_angle_deg:  # NaN
+        return False
+    return window_angle_deg <= SAME_DEG if kind == "same" else window_angle_deg >= OPPOSITE_DEG
 
 
 # ---------------------------------------------------------------- encounter extraction (T2.5, T2.6)
