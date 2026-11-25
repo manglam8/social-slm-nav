@@ -93,6 +93,10 @@ MIN_OTHER_SPEED = 0.15     # m/s net over the window; passing someone who stands
                            # (hand check, Nov 23: 14 of 30 same-direction samples had a standing other).
                            # Below the simulated walkers' 0.225-0.275 m/s (S1), above standing noise.
 THIRD_RADIUS_M = 1.5       # drop the encounter if anyone else is this close to ego at closest approach
+PASS_MARGIN_M = 1.0        # a pass: the other starts at least this far in front of ego and ends at least this
+                           # far behind (along ego's overall direction). Nov 25, after two hand checks: with a
+                           # 0 m margin, 15 of 30 same-direction panels were people walking together whose
+                           # relative position drifted by 0.1-1.1 m; real passes in the sample drift 2.7 m or more.
 
 
 def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | None = None):
@@ -124,8 +128,8 @@ def check_encounter(ego: np.ndarray, other: np.ndarray, third_xy: np.ndarray | N
     # the +/- 2 s window, so a slow overtake (robot alongside a 0.25 m/s walker) still counts.
     heading = _net_direction(ego)
     lon = (other[:, 1:3] - ego[:, 1:3]) @ heading
-    if not (lon[0] > 0 > lon[-1]):
-        return "no pass over the overlap", None
+    if not (lon[0] >= PASS_MARGIN_M and lon[-1] <= -PASS_MARGIN_M):
+        return "no pass over the overlap (PASS_MARGIN_M)", None
     if third_xy is not None and len(third_xy):
         if np.min(np.linalg.norm(third_xy - ego[k, 1:3], axis=1)) < THIRD_RADIUS_M:
             return "third person within THIRD_RADIUS_M", None

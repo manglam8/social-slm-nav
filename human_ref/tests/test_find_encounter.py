@@ -55,11 +55,19 @@ def test_standing_other_is_not_an_encounter():
 
 def test_sidestep_at_closest_approach_keeps_the_travel_direction():
     # Holonomic robot overtaking at 0.5 m/s, sliding sideways for 0.4 s right at closest approach.
-    t = np.arange(81) * 0.1
+    # 12 s, so the walker ends more than PASS_MARGIN_M behind (Nov 25).
+    t = np.arange(121) * 0.1
     x = 0.5 * t
-    y = np.where((t > 3.8) & (t < 4.2), (t - 3.8) * 1.5, np.where(t >= 4.2, 0.6, 0.0))
-    x = np.where((t > 3.8) & (t < 4.2), 1.9, np.where(t >= 4.2, x - 0.2, x))
+    y = np.where((t > 5.8) & (t < 6.2), (t - 5.8) * 1.5, np.where(t >= 6.2, 0.6, 0.0))
+    x = np.where((t > 5.8) & (t < 6.2), 2.9, np.where(t >= 6.2, x - 0.2, x))
     ego = np.c_[t, x, y]
-    other = track(1.0, 0.25, 1.6)          # slower walker ahead, on the robot's left
+    other = track(1.5, 0.25, 1.6, n=121)   # slower walker ahead, on the robot's left
     m = find_encounter(ego, other)
     assert m is not None and m.kind == "same" and m.passed_right
+
+
+def test_walking_together_is_not_a_pass():
+    """Nov 25 hand checks: group partners whose relative position drifts by < 1 m are not a pass."""
+    ego = track(0.0, 1.0, 0.0)
+    other = np.c_[ego[:, 0], ego[:, 1] + np.linspace(0.3, -0.3, len(ego)), np.full(len(ego), 0.6)]
+    assert find_encounter(ego, other) is None
