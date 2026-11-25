@@ -76,7 +76,14 @@ for _ in $(seq 1 60); do
   timeout 3 ros2 topic echo /people --once > /dev/null 2>&1 && { ok=1; break; }; sleep 2
 done
 [ $ok = 1 ] || finish crash "no /people within about 3 minutes"
-log "simulation up"
+# The world Gazebo loaded must match DRIVE and the scenario (Nov 25: a stale generated world gave the
+# holonomic runs the differential-drive robot, and S3 two people instead of three).
+if grep -q "Obstacle name: left_wheel" "$OUT/sim.log"; then loaded=diff; else loaded=holo; fi
+[ "$loaded" = "$DRIVE" ] || finish crash "wrong world: Gazebo loaded the $loaded robot for DRIVE=$DRIVE"
+want=$(python3 -c "import yaml,sys;print(len(yaml.safe_load(open(sys.argv[1]))['hunav_loader']['ros__parameters']['agents']))" "$OUT/scenario.yaml")
+got=$(grep -o "Agents received: [0-9]*" "$OUT/sim.log" | head -1 | grep -o "[0-9]*$")
+[ "$got" = "$want" ] || finish crash "wrong world: ${got:-?} people in Gazebo, scenario has $want"
+log "simulation up ($loaded robot, $got people)"
 if [ "$HEADLESS" = 1 ]; then pkill -f "gz_args.*-g" 2>/dev/null; pkill -f "ign gazebo -g" 2>/dev/null; log "closed Gazebo window"; fi
 
 # 2. Nav2 (same bring-up for every condition).
