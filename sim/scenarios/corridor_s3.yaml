@@ -81,7 +81,7 @@ hunav_loader:
     agent3:
       id: 3
       group_id: -1
-      skin: 2
+      skin: 3
       max_vel: 0.5
       radius: 0.35
       goal_radius: 1.2
