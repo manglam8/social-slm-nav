@@ -67,6 +67,9 @@ PY
 trap 'finish crash interrupted' INT TERM
 T_START=$(date +%s)
 pgrep -af "ign gazebo|gz sim|parameter_bridge|a0_node|controller_server|bt_navigator" > /dev/null && { log "processes from an earlier run are still alive; cleaning up"; stop_all; }
+# Fresh ROS 2 daemon every run (Nov 26): after a day of killed runs the daemon went stale, `ros2 topic echo`
+# could no longer see /people, and every run crashed after about 137 s although the simulation was fine.
+ros2 daemon stop > /dev/null 2>&1; ros2 daemon start > /dev/null 2>&1
 
 # 1. Scenario file for this seed, then the simulation.
 python3 "$REPO/sim/make_scenario.py" "$SCEN" "$SEED" > "$OUT/scenario.yaml" || finish crash "make_scenario failed"
