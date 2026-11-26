@@ -3,6 +3,10 @@
 
 Reads the existing run folders; needs no new runs. Two candidate causes are measured:
 
+  0. Start delay (added after the first results). B1 gets its goal at once; A0 moves only after
+     its first decision (first tick at 2 s), A1 after its second (it skips the first tick to
+     measure the robot's speed). Trip time is counted from the logger's first sample, so this
+     waiting time is part of time_to_goal.
   1. Lane changes. Each LEFT/RIGHT that moves the robot to the other lane makes it travel
      sideways (and a differential-drive robot turn), which costs time.
   2. Re-sent goals. The decision node sends Nav2 a new goal every decision (every 2 s), even
@@ -10,6 +14,8 @@ Reads the existing run folders; needs no new runs. Two candidate causes are meas
      loses time without changing lanes at all.
 
 Per run (from trajectory.csv and decisions.jsonl):
+  start_s          time from the first logged sample until the robot has moved 5 cm
+  moving_s         time_to_goal_s - start_s
   lateral_m        sideways distance travelled, sum of |dy| (0.02 m dead band against jitter)
   slow_s           time moving slower than 0.15 m/s after the robot first starts
   path_m           path length
@@ -80,7 +86,9 @@ def run_measures(tr: np.ndarray, decs: list[dict]) -> tuple[dict, list[tuple[boo
     v = np.divide(step, dt, out=np.zeros_like(step), where=dt > 0)
     started = np.argmax(v > SLOW_MPS) if np.any(v > SLOW_MPS) else len(v)
     dy = np.abs(np.diff(tr[:, 2]))
-    m = {"lateral_m": float(np.sum(dy[dy > DEADBAND_M])) if len(dy) else 0.0,
+    moved = np.hypot(tr[:, 1] - tr[0, 1], tr[:, 2] - tr[0, 2]) > 0.05
+    start_s = float(tr[np.argmax(moved), 0] - tr[0, 0]) if moved.any() else math.nan
+    m = {"start_s": start_s, "lateral_m": float(np.sum(dy[dy > DEADBAND_M])) if len(dy) else 0.0,
          "slow_s": float(np.sum(dt[started:][v[started:] < SLOW_MPS])),
          "path_m": float(np.sum(step)), "n_dec": len(decs)}
     lane, changes, dips = 0.0, 0, []  # the robot starts on the centre line
@@ -126,8 +134,10 @@ def main() -> None:
         if len(tr) < 3:
             continue
         m, dd = run_measures(tr, decisions(d / "decisions.jsonl"))
+        ttg = met.get("time_to_goal_s")
         rows.append({"drive": drive, "condition": cond, "scenario": scen, "seed": int(seed),
-                     "time_to_goal_s": met.get("time_to_goal_s"), **m})
+                     "time_to_goal_s": ttg, **m,
+                     "moving_s": ttg - m["start_s"] if ttg is not None else None})
         dips[(drive, scen, cond)].extend(dd)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -142,11 +152,13 @@ def main() -> None:
     mean = lambda xs: statistics.fmean(xs) if xs else math.nan  # noqa: E731
 
     print("Per run, mean of the seeds")
-    print("drive scen cond  n   time_s  lane_chg  decisions  lateral_m  slow_s  path_m")
+    print("drive scen cond  n   time_s  start_s  moving_s  lane_chg  decisions  lateral_m  slow_s  path_m")
     for k in sorted(groups, key=lambda k: (k[0], k[1], k[2] != "B1", k[2])):
         g = groups[k]
         tt = [r["time_to_goal_s"] for r in g if r["time_to_goal_s"] is not None]
-        print(f"{k[0]:5s} {k[1]:4s} {k[2]:4s} {len(g):2d}  {mean(tt):6.1f}  {mean([r['lane_changes'] for r in g]):8.1f}"
+        mv = [r["moving_s"] for r in g if r["moving_s"] is not None]
+        print(f"{k[0]:5s} {k[1]:4s} {k[2]:4s} {len(g):2d}  {mean(tt):6.1f}  {mean([r['start_s'] for r in g]):7.1f}"
+              f"  {mean(mv):8.1f}  {mean([r['lane_changes'] for r in g]):8.1f}"
               f"  {mean([r['n_dec'] for r in g]):9.1f}  {mean([r['lateral_m'] for r in g]):9.2f}"
               f"  {mean([r['slow_s'] for r in g]):6.1f}  {mean([r['path_m'] for r in g]):6.2f}")
 
@@ -156,6 +168,18 @@ def main() -> None:
         kp = [v for c, v in dips[k] if not c and not math.isnan(v)]
         if ch or kp:
             print(f"  {k[0]:5s} {k[1]:4s} {k[2]:4s}  changed {mean(ch):+.3f} (n={len(ch)})  |  kept {mean(kp):+.3f} (n={len(kp)})")
+
+    print("\nExtra time over B1 (same seed), split into start delay and moving time (mean of seed pairs, s)")
+    b1r = {(r["drive"], r["scenario"], r["seed"]): r for r in rows if r["condition"] == "B1"}
+    for k in sorted(groups):
+        if k[2] == "B1":
+            continue
+        ps = [(r, b1r.get((k[0], k[1], r["seed"]))) for r in groups[k]]
+        ps = [(a, b) for a, b in ps if b and a["moving_s"] is not None and b["moving_s"] is not None]
+        if ps:
+            tot = mean([a["time_to_goal_s"] - b["time_to_goal_s"] for a, b in ps])
+            st = mean([a["start_s"] - b["start_s"] for a, b in ps])
+            print(f"  {k[0]:5s} {k[1]:4s} {k[2]:4s}  total {tot:+.1f} = start {st:+.1f} + moving {tot - st:+.1f}  (n={len(ps)})")
 
     print("\nExtra time over B1 (same seed) vs lane changes, Spearman across seeds")
     b1 = {(r["drive"], r["scenario"], r["seed"]): r["time_to_goal_s"] for r in rows if r["condition"] == "B1"}
