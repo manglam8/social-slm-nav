@@ -99,7 +99,11 @@ def build(root: Path, min_seed: int, drives: list[str] | None):
     for d, drive, cond, scen, phase, seed in find_runs(root):
         if seed < min_seed or (drives and drive not in drives):
             continue
-        rj = json.loads((d / "run.json").read_text())
+        try:
+            rj = json.loads((d / "run.json").read_text())
+        except ValueError:  # empty or cut-off run.json (run interrupted while writing it): skip and say so
+            print(f"  skipped {d}: unreadable run.json (rerun it)", file=sys.stderr)
+            continue
         row = {"drive": drive, "condition": cond, "scenario": scen, "phase": phase, "seed": seed,
                "outcome": rj.get("outcome"), "reason": rj.get("reason"), "wall_s": rj.get("wall_s"),
                "git": rj.get("git"), "folder": str(d.relative_to(REPO)) if d.is_relative_to(REPO) else str(d)}
