@@ -28,6 +28,7 @@ Needs HuNavSim built as in `docs/install.md` (T1.4) plus the wrapper patch below
     # 2. Link our world, scenarios and behaviour trees into the wrapper
     W=~/hunav_ws/src/hunav_gazebo_fortress_wrapper
     ln -sf ~/social-slm-nav/sim/worlds/corridor.sdf $W/worlds/corridor.sdf
+    ln -sf ~/social-slm-nav/sim/worlds/corridor_holo.sdf $W/worlds/corridor_holo.sdf  # Nov 25: needed, see sim/launch_corridor.sh
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s1.yaml $W/scenarios/corridor_s1.yaml
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s2.yaml $W/scenarios/corridor_s2.yaml
     ln -sf ~/social-slm-nav/sim/scenarios/corridor_s3.yaml $W/scenarios/corridor_s3.yaml  # only for a manual launch; run_one.sh passes the seeded file by path
