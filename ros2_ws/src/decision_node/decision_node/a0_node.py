@@ -28,7 +28,7 @@ from tf2_ros.transform_listener import TransformListener
 
 from decision_node.ollama_client import A0_SCHEMA, ask
 from decision_node.features import a1_features
-from decision_node.prompts import Person, a0_prompt, a1_prompt, nearest
+from decision_node.prompts import Person, a0_prompt, a0t_prompt, a1_prompt, nearest, standing_pair
 from decision_node.waypoints import decision_to_waypoint, lane_change_allowed
 from run_harness.world_control import PausedWorld
 
@@ -63,9 +63,9 @@ class A0Node(Node):
         self.start_goal = bool(p("start_goal", False).value)
         self._start_sent = False
         self.prompt_stage = p("prompt_stage", "A0").value      # A0, or A1 = A0 + computed features (T2.3)
-        if self.prompt_stage not in ("A0", "A1"):
+        if self.prompt_stage not in ("A0", "A1", "A0T"):
             self.destroy_node()
-            raise ValueError("prompt_stage must be A0 or A1")
+            raise ValueError("prompt_stage must be A0, A1 or A0T")
         self._last_pose = None    # (sim time s, x, y) at the previous tick, for the robot's velocity (A1)
         self._speeds = {}         # person id -> recent speeds at ticks, oldest first (A1)
         self.phase = p("phase", 1).value                      # 1 = pause world, 2 = moving
@@ -188,7 +188,8 @@ class A0Node(Node):
             pose = self._map_pose()
             if pose is None:
                 return
-            target = nearest(self._robot_frame(pose, people), self.radius_m)
+            in_robot_frame = self._robot_frame(pose, people)
+            target = nearest(in_robot_frame, self.radius_m)
             a1_inputs = self._a1_update(pose, people, target) if self.prompt_stage == "A1" else None
             if self.prompt_stage == "A1" and target is not None and a1_inputs is None:
                 return  # first tick: robot velocity not known yet; decide at the next tick
@@ -198,7 +199,11 @@ class A0Node(Node):
                         return
                 action, args = self._fallback, ()
             else:
-                prompt = a0_prompt(target) if a1_inputs is None else a1_prompt(target, *a1_inputs, None)
+                pair = standing_pair(in_robot_frame, target) if self.prompt_stage == "A0T" else None
+                if pair is not None:
+                    prompt = a0t_prompt(target, pair)
+                else:
+                    prompt = a0_prompt(target) if a1_inputs is None else a1_prompt(target, *a1_inputs, None)
                 action, args = self._decide, (prompt,)
             if self.phase == 1:
                 handed_off = True  # The selected action owns cleanup on exceptions.
