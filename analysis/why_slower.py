@@ -14,6 +14,9 @@ Reads the existing run folders; needs no new runs. Two candidate causes are meas
      loses time without changing lanes at all.
 
 Per run (from trajectory.csv and decisions.jsonl):
+  people_lag_s     how long the people had been walking when logging began (from their seeded start in
+                   scenario.yaml and their speed in the first logged second); differs between runs of the
+                   same seed, so paired runs meet the people at different points (Nov 29)
   start_s          time from the first logged sample until the robot has moved 5 cm
   moving_s         time_to_goal_s - start_s
   lateral_m        sideways distance travelled, sum of |dy| (0.02 m dead band against jitter)
@@ -80,6 +83,30 @@ def speed_at(tr: np.ndarray, t0: float, t1: float) -> float:
     return float(np.sum(np.hypot(np.diff(seg[:, 1]), np.diff(seg[:, 2]))) / (seg[-1, 0] - seg[0, 0]))
 
 
+def people_lag(run: Path) -> float:
+    """Seconds the people had been walking at the first logged sample (median over walking people)."""
+    try:
+        import yaml
+        p = yaml.safe_load((run / "scenario.yaml").read_text())["hunav_loader"]["ros__parameters"]
+        init = {a: (float(p[a]["init_pose"]["x"]), float(p[a]["init_pose"]["y"])) for a in p["agents"]}
+    except Exception:  # noqa: BLE001
+        return math.nan
+    tr = defaultdict(list)
+    with open(run / "trajectory.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["entity"] in init:
+                tr[r["entity"]].append((float(r["t"]), float(r["x"]), float(r["y"])))
+    lags = []
+    for a, rows in tr.items():
+        rows.sort()
+        first = [q for q in rows if q[0] <= rows[0][0] + 1.0]
+        if len(first) >= 2 and first[-1][0] > first[0][0]:
+            v = math.hypot(first[-1][1] - first[0][1], first[-1][2] - first[0][2]) / (first[-1][0] - first[0][0])
+            if v > 0.05:
+                lags.append(math.hypot(first[0][1] - init[a][0], first[0][2] - init[a][1]) / v)
+    return statistics.median(lags) if lags else math.nan
+
+
 def run_measures(tr: np.ndarray, decs: list[dict]) -> tuple[dict, list[tuple[bool, float]]]:
     dt = np.diff(tr[:, 0])
     step = np.hypot(np.diff(tr[:, 1]), np.diff(tr[:, 2]))
@@ -136,7 +163,7 @@ def main() -> None:
         m, dd = run_measures(tr, decisions(d / "decisions.jsonl"))
         ttg = met.get("time_to_goal_s")
         rows.append({"drive": drive, "condition": cond, "scenario": scen, "seed": int(seed),
-                     "time_to_goal_s": ttg, **m,
+                     "time_to_goal_s": ttg, "people_lag_s": people_lag(d), **m,
                      "moving_s": ttg - m["start_s"] if ttg is not None else None})
         dips[(drive, scen, cond)].extend(dd)
 
@@ -152,12 +179,13 @@ def main() -> None:
     mean = lambda xs: statistics.fmean(xs) if xs else math.nan  # noqa: E731
 
     print("Per run, mean of the seeds")
-    print("drive scen cond  n   time_s  start_s  moving_s  lane_chg  decisions  lateral_m  slow_s  path_m")
+    print("drive scen cond  n   time_s  lag_s  start_s  moving_s  lane_chg  decisions  lateral_m  slow_s  path_m")
     for k in sorted(groups, key=lambda k: (k[0], k[1], k[2] != "B1", k[2])):
         g = groups[k]
         tt = [r["time_to_goal_s"] for r in g if r["time_to_goal_s"] is not None]
         mv = [r["moving_s"] for r in g if r["moving_s"] is not None]
-        print(f"{k[0]:5s} {k[1]:4s} {k[2]:4s} {len(g):2d}  {mean(tt):6.1f}  {mean([r['start_s'] for r in g]):7.1f}"
+        lg = [r["people_lag_s"] for r in g if not math.isnan(r["people_lag_s"])]
+        print(f"{k[0]:5s} {k[1]:4s} {k[2]:4s} {len(g):2d}  {mean(tt):6.1f}  {mean(lg):5.1f}  {mean([r['start_s'] for r in g]):7.1f}"
               f"  {mean(mv):8.1f}  {mean([r['lane_changes'] for r in g]):8.1f}"
               f"  {mean([r['n_dec'] for r in g]):9.1f}  {mean([r['lateral_m'] for r in g]):9.2f}"
               f"  {mean([r['slow_s'] for r in g]):6.1f}  {mean([r['path_m'] for r in g]):6.2f}")
