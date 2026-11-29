@@ -24,8 +24,8 @@ JITTER_X, JITTER_Y, SPEED_RANGE = 0.5, 0.15, (0.9, 1.1)
 
 def make(scenario: str, seed: int) -> dict:
     s = scenario.lower()
-    if s not in ("s1", "s2", "s3"):
-        raise ValueError("scenario must be S1, S2 or S3")
+    if s not in ("s1", "s2", "s3", "s4"):
+        raise ValueError("scenario must be S1, S2, S3 or S4")
     data = yaml.safe_load((HERE / "scenarios" / f"corridor_{s}.yaml").read_text())
     if seed == 0:
         return data

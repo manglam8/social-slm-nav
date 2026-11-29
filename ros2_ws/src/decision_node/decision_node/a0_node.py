@@ -58,6 +58,10 @@ class A0Node(Node):
         self.lookahead_m = p("lookahead_m", 3.0).value        # starting value
         self.offset_m = p("offset_m", 0.8).value              # starting value
         self.final_approach_m = p("final_approach_m", 1.5).value  # no lane change this close to the goal
+        # Nov 28: send the endpoint goal at start-up, before the first decision, so the robot does not
+        # stand still for the first tick (A0) or two (A1). Decisions then replace it (conditions A0S, A1S).
+        self.start_goal = bool(p("start_goal", False).value)
+        self._start_sent = False
         self.prompt_stage = p("prompt_stage", "A0").value      # A0, or A1 = A0 + computed features (T2.3)
         if self.prompt_stage not in ("A0", "A1"):
             self.destroy_node()
@@ -99,6 +103,28 @@ class A0Node(Node):
         self.pub = self.create_publisher(String, "slm_decision", 10)
         self.nav = ActionClient(self, NavigateThroughPoses, "navigate_through_poses")
         self.create_timer(self.interval_s, self._tick)
+        self._start_timer = self.create_timer(0.5, self._start_tick) if self.start_goal else None
+
+    def _start_tick(self):
+        """start_goal: send the endpoint once, as soon as TF and Nav2 allow; retried every 0.5 s."""
+        if self._start_sent or self._stopping.is_set():
+            if self._start_timer is not None:
+                self._start_timer.cancel()
+            return
+        with self._state_lock:
+            if self.busy:
+                return
+            self.busy = True
+        try:
+            status = self._send(None, start=True)
+            if status == "submitted":
+                self._start_sent = True
+                self.get_logger().info("start_goal: endpoint sent before the first decision")
+        except _InferenceStopped:
+            pass
+        finally:
+            with self._state_lock:
+                self.busy = False
 
     def _map_pose(self):
         """Return a fresh lookup result; failures never reuse an earlier pose."""
@@ -283,7 +309,7 @@ class A0Node(Node):
             with self._state_lock:
                 self.busy = False
 
-    def _send(self, decision: str | None) -> str:
+    def _send(self, decision: str | None, start: bool = False) -> str:
         """Report local invocation only; no goal acceptance/completion is implied."""
         self._check_stopping()
         pose = self._map_pose()
@@ -331,7 +357,7 @@ class A0Node(Node):
             self.get_logger().warn("navigate_through_poses action server not available")
             return "server_unavailable"
         self._check_stopping()
-        if decision is None:
+        if decision is None and not start:
             # Server waiting may have allowed TF or the crowd to change.
             pose = self._map_pose()
             if pose is None:
