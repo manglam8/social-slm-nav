@@ -12,7 +12,9 @@ shows the SLM's latest decision (LEFT / RIGHT / STRAIGHT) under its panel.
 Usage (from the repo root, on the VM that holds runs/):
   python3 analysis/replay.py runs/holo/B1/S2/1/104 runs/holo/A0/S2/1/104 --out videos/s2_104_blind.mp4
   python3 analysis/replay.py runs/holo/B1/S2/1/104 runs/holo/A0/S2/1/104 --reveal --out videos/s2_104_reveal.mp4
-Writes .mp4 when ffmpeg is installed, otherwise use a .gif name (Pillow).
+Writes .mp4 with the system ffmpeg, or with the one bundled in imageio-ffmpeg
+(pip install --user imageio-ffmpeg) when there is none; a .gif name needs neither (Pillow).
+The blind panel order is also written next to the video, as <name>.key.txt.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import argparse
 import csv
 import json
 import random
+import shutil
 from collections import defaultdict
 from pathlib import Path
 
@@ -75,7 +78,16 @@ def main() -> None:
     names = [condition(r) for r in runs]
     titles = (["Robot X", "Robot Y"] if not args.reveal
               else [f"{n} ({'Nav2 only' if n == 'B1' else 'small language model + Nav2'})" for n in names])
-    print("panel order:", ", ".join(f"{t} = {n} ({r})" for t, n, r in zip(["Robot X", "Robot Y"], names, runs)))
+    order = "panel order: " + ", ".join(f"{t} = {n} ({r})" for t, n, r in zip(["Robot X", "Robot Y"], names, runs))
+    print(order)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.with_suffix(".key.txt").write_text(order + "\n")
+    if args.out.suffix == ".mp4" and shutil.which("ffmpeg") is None:
+        try:
+            import imageio_ffmpeg
+            matplotlib.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
+        except ImportError:
+            raise SystemExit("no ffmpeg: run  pip install --user imageio-ffmpeg  or use a .gif output name")
 
     data = [load(r) for r in runs]
     dt = min(d[0][1][0] - d[0][0][0] for d in data if len(d[0]) > 1)
