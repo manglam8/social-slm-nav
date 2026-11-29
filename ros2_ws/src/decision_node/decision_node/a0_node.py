@@ -28,7 +28,7 @@ from tf2_ros.transform_listener import TransformListener
 
 from decision_node.ollama_client import A0_SCHEMA, ask
 from decision_node.features import a1_features
-from decision_node.prompts import Person, a0_prompt, a0t_prompt, a1_prompt, nearest, standing_pair
+from decision_node.prompts import Person, a0_prompt, a0t_prompt, a1_prompt, free_space, nearest, standing_pair
 from decision_node.waypoints import decision_to_waypoint, lane_change_allowed
 from run_harness.world_control import PausedWorld
 
@@ -61,6 +61,7 @@ class A0Node(Node):
         # Nov 28: send the endpoint goal at start-up, before the first decision, so the robot does not
         # stand still for the first tick (A0) or two (A1). Decisions then replace it (conditions A0S, A1S).
         self.start_goal = bool(p("start_goal", False).value)
+        self.corridor_half_width_m = p("corridor_half_width_m", 1.5).value  # A0T free space; walls at y = +/-1.5
         self._start_sent = False
         self.prompt_stage = p("prompt_stage", "A0").value      # A0, or A1 = A0 + computed features (T2.3)
         if self.prompt_stage not in ("A0", "A1", "A0T"):
@@ -201,7 +202,9 @@ class A0Node(Node):
             else:
                 pair = standing_pair(in_robot_frame, target) if self.prompt_stage == "A0T" else None
                 if pair is not None:
-                    prompt = a0t_prompt(target, pair)
+                    wy = {pid: py for pid, _px, py, _vx, _vy in people}  # world y (corridor along +x)
+                    ys = sorted((wy[target.pid], wy[pair.pid]))
+                    prompt = a0t_prompt(target, pair, free_space(ys[1], ys[0], self.corridor_half_width_m))
                 else:
                     prompt = a0_prompt(target) if a1_inputs is None else a1_prompt(target, *a1_inputs, None)
                 action, args = self._decide, (prompt,)
