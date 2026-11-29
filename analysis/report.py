@@ -168,11 +168,11 @@ def compare(runs):
     conds = sorted({r["condition"] for r in runs} - {"B1"})
     tests = [({"condition": c}, {"condition": "B1"}, ("drive", "scenario"), f"{c} - B1") for c in conds]
     # H2 ladder: each SLM stage against the one before it (A1 - A0, A2 - A1, ...).
-    stages = sorted(c for c in conds if c.startswith("A") and not c.endswith("S"))
+    stages = sorted(c for c in conds if len(c) == 2 and c.startswith("A"))
     tests += [({"condition": b}, {"condition": a}, ("drive", "scenario"), f"{b} - {a}") for a, b in zip(stages, stages[1:])]
-    # Start-goal variants (Nov 28): A0S - A0, A1S - A1 (same decisions, robot sent off at once).
-    tests += [({"condition": c}, {"condition": c[:-1]}, ("drive", "scenario"), f"{c} - {c[:-1]}")
-              for c in conds if c.endswith("S") and c[:-1] in conds]
+    # Variants of a stage (Nov 28): A0S - A0, A1S - A1 (start goal), A0T - A0 (talking pair).
+    tests += [({"condition": c}, {"condition": c[:2]}, ("drive", "scenario"), f"{c} - {c[:2]}")
+              for c in conds if len(c) > 2 and c[:2] in conds]
     if {"holo", "diff"} <= {r["drive"] for r in runs}:
         tests += [({"drive": "holo", "condition": c}, {"drive": "diff", "condition": c}, ("scenario",),
                    f"holo - diff ({c})") for c in sorted({r["condition"] for r in runs})]

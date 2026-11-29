@@ -50,6 +50,31 @@ def a0_prompt(p: Person) -> str:
     )
 
 
+def standing_pair(people: Sequence[Person], target: Person, max_gap_m: float = 2.0,
+                  still_mps: float = 0.15) -> Optional[Person]:
+    """A0T (Nov 28): another person standing still within max_gap_m of a target who is also standing
+    still, i.e. two people stopped together, most likely talking. None when there is no such pair."""
+    def speed(p: Person) -> float:
+        return (p.vx ** 2 + p.vy ** 2) ** 0.5
+    if speed(target) >= still_mps:
+        return None
+    near = [p for p in people if p.pid != target.pid and speed(p) < still_mps
+            and ((p.x - target.x) ** 2 + (p.y - target.y) ** 2) ** 0.5 <= max_gap_m]
+    return min(near, key=lambda p: (p.x - target.x) ** 2 + (p.y - target.y) ** 2, default=None)
+
+
+def a0t_prompt(a: Person, b: Person) -> str:
+    """A0T: A0 when two people stand together; the pair is described as people talking."""
+    mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
+    gap = ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+    left, right = (a, b) if a.y >= b.y else (b, a)
+    return (
+        f"Two people are standing still {(mx ** 2 + my ** 2) ** 0.5:.1f} m ahead, {gap:.1f} m apart, "
+        f"talking to each other: one {_side(left.y)}, the other {_side(right.y)}. "
+        "You are a robot walking down a corridor. Which way do you move to get past them: LEFT, RIGHT or STRAIGHT?"
+    )
+
+
 def a1_prompt(p: Person, closest_approach_m: float, time_to_closest_s: float,
               speed_trend: str, flow_side: Optional[str], horizon_s: float = 10.0) -> str:
     """A1: A0 plus computed features (T2.3)."""
