@@ -63,15 +63,28 @@ def standing_pair(people: Sequence[Person], target: Person, max_gap_m: float = 2
     return min(near, key=lambda p: (p.x - target.x) ** 2 + (p.y - target.y) ** 2, default=None)
 
 
-def a0t_prompt(a: Person, b: Person) -> str:
-    """A0T: A0 when two people stand together; the pair is described as people talking."""
+def free_space(left_y: float, right_y: float, half_width_m: float, person_r_m: float = 0.35):
+    """Free width (m) between the pair, past the person on the robot's right (to the wall) and past
+    the one on its left, from their world y in a straight corridor running along +x."""
+    between = max(0.0, (left_y - right_y) - 2 * person_r_m)
+    right = max(0.0, (right_y - person_r_m) + half_width_m)
+    left = max(0.0, half_width_m - (left_y + person_r_m))
+    return between, right, left
+
+
+def a0t_prompt(a: Person, b: Person, space=None, robot_width_m: float = 0.44) -> str:
+    """A0T: A0 when two people stand together; the pair is described as people talking.
+    space = free_space(...) adds where there is room (Nov 28: without it the model chose LEFT
+    towards a wall it could not know about, and Nav2 then cut between the pair)."""
     mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
     gap = ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
     left, right = (a, b) if a.y >= b.y else (b, a)
     return (
         f"Two people are standing still {(mx ** 2 + my ** 2) ** 0.5:.1f} m ahead, {gap:.1f} m apart, "
         f"talking to each other: one {_side(left.y)}, the other {_side(right.y)}. "
-        "You are a robot walking down a corridor. Which way do you move to get past them: LEFT, RIGHT or STRAIGHT?"
+        + (f"Free space: about {space[0]:.1f} m between them, {space[1]:.1f} m past the one on your right, "
+           f"{space[2]:.1f} m past the one on your left. You are {robot_width_m:.2f} m wide. " if space else "")
+        + "You are a robot walking down a corridor. Which way do you move to get past them: LEFT, RIGHT or STRAIGHT?"
     )
 
 
