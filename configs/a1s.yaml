@@ -1,0 +1,23 @@
+# Condition A1S (Nov 28): A1 with start_goal, to test whether the start-up wait explains the slowdown.
+# Condition A1 (T2.3): A0 plus computed features (closest approach, time to it, speed trend).
+# Same node (a0_node) and settings as configs/a0.yaml except prompt_stage; keep them in step.
+a0_decision_node:
+  ros__parameters:
+    model: "llama3.2:3b"
+    interval_s: 2.0          # starting value
+    radius_m: 10.0           # starting value (perception radius, tuned in T4.2)
+    lookahead_m: 3.0         # starting value
+    offset_m: 0.8            # starting value
+    final_approach_m: 1.5    # no lane-change waypoint within this distance of goal_x (DECISIONS.md)
+    prompt_stage: "A1"
+    start_goal: true         # A0S/A1S (Nov 28): endpoint goal at start-up, decisions replace it
+    phase: 1                 # 1 = pause world while the SLM thinks, 2 = moving world
+    world_name: "corridor"   # T1.5: /world/corridor/control
+    people_topic: "/people"
+    goal_frame: "map"
+    # REQUIRED at launch: goal_x and goal_y (finite numeric coordinates).
+    # No endpoint defaults: map coordinates still require confirmation.
+    # Confirmed final heading: yaw 0 (+X) in both S1 and S2.
+    # See ros2_ws/src/decision_node/README.md for runtime parameter instructions.
+    ollama_url: "http://localhost:11434"
+    use_sim_time: true
